@@ -547,7 +547,7 @@ footer svg { width: 60px; height: 32px; color: var(--violet); }
           <h3 id="bday-how">How it works</h3>
           <ol>
             <li><b>Sign up</b> with your dog's name and birthday. It's free.</li>
-            <li><b>Around their birthday</b>, we'll email you a coupon for <span class="bday-perk"></span>.</li>
+            <li><b>On the 1st of their birthday month</b>, we'll email you a coupon for <span class="bday-perk"></span>.</li>
             <li><b>Celebrate at Top Paws</b>. Use the coupon any time during their birthday month, and enjoy the pupcake at our Doggie Diner.</li>
           </ol>
         </div>
@@ -612,6 +612,11 @@ const STORE = {
   // sign-ups are emailed to the address the key was made for. While empty,
   // the forms tell customers to call the store instead.
   formKey: "c9b0cc74-d69b-4378-ac73-d6e2e68d17f5",
+  // Birthday Club Google Sheet (web app URL from the sheet's Apps Script deployment).
+  // Sign-ups are saved there and coupons are emailed automatically. While empty,
+  // sign-ups are emailed to the store through Web3Forms instead.
+  birthdaySheetUrl: "",
+  birthdayToken: "toppaws-bday",
 };
 
 /* ==========================================================================
@@ -726,11 +731,11 @@ async function sendForm(subject, fields, replyTo) {
   } catch (_) { return "failed"; }
 }
 
-async function submitFlow(key, { subject, fields, replyTo, lines, sentTitle, sentText, callText }) {
+async function submitFlow(key, { subject, fields, replyTo, lines, sentTitle, sentText, callText, send }) {
   const btn = $(key + "-submit"), err = $(key + "-error");
   const label = btn.textContent;
   btn.disabled = true; btn.textContent = "Sending…";
-  const result = await sendForm(subject, fields, replyTo);
+  const result = await (send ? send() : sendForm(subject, fields, replyTo));
   btn.disabled = false; btn.textContent = label;
   if (result === "failed") {
     err.textContent = `That didn't go through. Check your connection and try again, or call us at ${STORE.phone}.`;
@@ -945,12 +950,26 @@ $("bday-form").addEventListener("submit", e => {
   if (fail("bday", problems)) return;
   if (botFilled(f)) return;
   const lines = dogs.map(d => `${d.name}: ${MONTHS[d.month]} ${d.day}`);
+  const subject = `Birthday Club sign-up: ${dogs.map(d => d.name).join(", ")}`;
+  const fields = { Name: v("name"), Email: v("email"), Phone: v("phone"), Dogs: lines.join("\n") };
   submitFlow("bday", {
-    subject: `Birthday Club sign-up: ${dogs.map(d => d.name).join(", ")}`,
-    fields: { Name: v("name"), Email: v("email"), Phone: v("phone"), Dogs: lines.join("\n") },
-    replyTo: v("email"), lines,
+    subject, fields, replyTo: v("email"), lines,
+    // Save to the Birthday Club sheet; if it can't be reached, email the sign-up instead so it isn't lost.
+    send: async () => {
+      if (STORE.birthdaySheetUrl) {
+        try {
+          const res = await fetch(STORE.birthdaySheetUrl, {
+            method: "POST",
+            body: JSON.stringify({ token: STORE.birthdayToken, name: v("name"), email: v("email"), phone: v("phone"),
+              dogs: dogs.map(d => ({ name: d.name, month: Number(d.month), day: Number(d.day) })) }),
+          });
+          if ((await res.json()).ok) return "sent";
+        } catch (_) {}
+      }
+      return sendForm(subject, fields, v("email"));
+    },
     sentTitle: "Welcome to the club!",
-    sentText: `Thanks, ${v("name")}! We'll email ${v("email")} a coupon for ${BIRTHDAY.perk} around ${dogs.length > 1 ? "each dog's" : dogs[0].name + "'s"} birthday.`,
+    sentText: `Thanks, ${v("name")}! We'll email ${v("email")} a coupon for ${BIRTHDAY.perk} at the start of ${dogs.length > 1 ? "each dog's" : dogs[0].name + "'s"} birthday month.`,
     callText: `Online sign-up isn't hooked up yet. Stop in or call ${STORE.phone} to join with these birthdays:`,
   });
 });

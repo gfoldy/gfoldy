@@ -88,13 +88,14 @@ a{color:var(--br)}
   <fieldset><legend>Tool</legend>
     <label>Type<select id="type">
       <option value="flat">Flat end mill</option><option value="ball">Ball nose end mill</option>
-      <option value="bull">Bull nose (corner radius)</option><option value="drill">Twist drill</option></select></label>
+      <option value="bull">Bull nose (corner radius)</option>
+      <optgroup label="Drills"><option value="drill-hss">HSS drill (M2 / M7)</option><option value="drill-co">Cobalt drill (M35 / M42)</option><option value="drill-carb">Solid carbide drill</option></optgroup></select></label>
     <div class="row">
       <label>Diameter <small class="u">in</small><input id="dia" type="number" step="any" min="0" inputmode="decimal" value="0.5"></label>
       <label class="em">Flutes<input id="z" type="number" min="1" max="12" step="1" value="3"></label>
     </div>
     <div class="row">
-      <label>Tool material<select id="tm"><option value="carb">Solid carbide</option><option value="hss">HSS / cobalt</option></select></label>
+      <label class="em">Tool material<select id="tm"><option value="carb">Solid carbide</option><option value="hss">HSS (M2 / M7)</option><option value="co">Cobalt (M35 / M42)</option></select></label>
       <label>Coating<select id="coat"><option value="none">Uncoated</option><option value="tin">TiN</option><option value="ticn">TiCN</option><option value="altin">AlTiN / TiAlN</option><option value="dlc">ZrN / DLC / diamond</option></select></label>
     </div>
     <div class="row em">
@@ -152,7 +153,7 @@ a{color:var(--br)}
 </div></main>
 
 <section class="band" id="drills" style="padding-top:0"><div class="wrap pan">
-  <div class="dhead"><div><h2 style="margin:0">Standard HSS drills</h2>
+  <div class="dhead"><div><h2 style="margin:0">Standard HSS and cobalt drills</h2>
   <p class="sub" id="dsub" style="margin-top:4px"></p></div>
   <div class="seg" role="group" aria-label="Drill series" id="dser"><button data-s="frac" aria-pressed="true">Fractional</button><button data-s="num" aria-pressed="false">Number</button><button data-s="let" aria-pressed="false">Letter</button><button data-s="met" aria-pressed="false">Metric</button></div></div>
   <ul class="warn" id="dwarn" style="margin-top:0"></ul>
@@ -170,7 +171,7 @@ Feed = RPM × flutes × chip load   (milling, IPM or mm/min)
 Feed = RPM × feed per rev         (drilling)
 MRR  = ae × ap × feed             Power ≈ MRR × unit power</pre>
 <h3>Tool material and coating</h3>
-<p>Carbide runs about 2–4× the surface speed of HSS. AlTiN/TiAlN coatings take heat and suit steels, stainless, titanium and hardened work, but the aluminium in the coating bonds to aluminium workpieces. For aluminium and other non-ferrous metals use uncoated polished, ZrN or DLC.</p>
+<p>Carbide runs about 2–4× the surface speed of HSS. Cobalt HSS (M35 with 5% cobalt, M42 with 8%) keeps its hardness at higher temperature, so it runs roughly 10–15% faster than plain HSS in steel and 25–30% faster in stainless and titanium, where heat at the edge is what wears the tool. It is a little more brittle, so feed it like HSS, not harder. AlTiN/TiAlN coatings take heat and suit steels, stainless, titanium and hardened work, but the aluminium in the coating bonds to aluminium workpieces. For aluminium and other non-ferrous metals use uncoated polished, ZrN or DLC.</p>
 <h3>Flutes</h3>
 <p>2–3 flutes leave room for the big chips of aluminium and plastics, especially in slots. 4–7 flutes suit steels and finishing, where chips are small and more edges mean more feed at the same chip load.</p>
 </div>
@@ -219,6 +220,7 @@ const M=[
 ['Gray cast iron','K',80,350,.6,1.6,.9],['Ductile iron','K',65,300,.5,1.4,1.1],
 ['Stainless 303','M',90,300,.5,1.4,1.3],['Stainless 304 / 316','M',60,250,.4,1.2,1.5],['Stainless 17-4 PH','M',50,200,.4,1.1,1.6],
 ['Titanium CP grade 2','S',70,200,.45,1.1,1.1],['Titanium Ti-6Al-4V','S',50,150,.4,1,1.3],['Inconel 718 / 625','S',15,80,.25,.7,2.4]];
+const CO={N:1.05,O:1,P:1.15,K:1.1,M:1.25,S:1.25,H:1}; // cobalt SFM over plain HSS
 const GN={N:'Non-ferrous',O:'Plastics',P:'Steels',H:'Hardened steels',K:'Cast iron',M:'Stainless',S:'Titanium and superalloys'};
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -242,16 +244,19 @@ function defaults(){
 }
 
 function calc(){
-  const t=$('type').value,drill=t=='drill',m=M[+$('mat').value],g=m[1];
-  const D=len('dia'),z=Math.max(1,Math.round(num('z'))),hss=$('tm').value=='hss',coat=$('coat').value,rig=+$('rig').value;
+  const tt=$('type').value,drill=tt.startsWith('drill'),t=drill?'drill':tt,m=M[+$('mat').value],g=m[1];
+  const tmv=drill?tt.slice(6):$('tm').value,co=tmv=='co';
+  const D=len('dia'),z=Math.max(1,Math.round(num('z'))),hss=tmv!='carb',coat=$('coat').value,rig=+$('rig').value;
   const W=[],T=[];
   document.querySelectorAll('.em').forEach(e=>e.classList.toggle('hidden',drill));
   document.querySelector('.dr').classList.toggle('hidden',!drill);
   document.querySelector('.bullonly').classList.toggle('hidden',t!='bull');
   if(!(D>0)){$('oRpm').textContent='–';$('oFeed').textContent='–';$('kv').innerHTML='';$('warn').innerHTML='<li>Enter a tool diameter.</li>';$('gc').innerHTML='';return}
   const nf=g=='N'||g=='O';
-  let sfm=hss?m[2]:m[3];
-  if(hss&&!sfm){sfm=m[3]*.25;W.push('HSS is not suitable for hardened steel. Use carbide (AlTiN-coated) instead; numbers shown are a last-resort minimum.')}
+  let sfm=hss?m[2]*(co?CO[g]:1):m[3];
+  if(hss&&!sfm){const soft=m[0].includes('45');sfm=m[3]*(co&&soft?.3:.2);W.push(co&&soft?'Cobalt can manage occasional work up to about 45–50 HRC at low speed with plenty of coolant. Carbide is the right tool here.':(co?'Cobalt':'HSS')+' is not suitable for hardened steel. Use carbide (AlTiN-coated); numbers shown are a last-resort minimum.')}
+  if(co&&(g=='M'||g=='S'))T.push(`Cobalt in ${GN[g].toLowerCase()}: ${Math.round((CO[g]-1)*100)}% faster than plain HSS. Keep the feed steady so the drill never rubs and work-hardens the surface.`);
+  if(tmv=='hss'&&(g=='M'||g=='S'))T.push('Cobalt (M35/M42) runs about 25% faster than plain HSS in this material and lasts longer.');
   const cm={none:1,tin:1.15,ticn:1.2,altin:nf?.9:1.3,dlc:nf?1.15:1}[coat];
   sfm*=cm;
   if(coat=='altin'&&g=='N')W.push('AlTiN/TiAlN coating tends to weld to aluminium. Use uncoated polished, ZrN or DLC for non-ferrous work.');
@@ -265,7 +270,7 @@ function calc(){
     ae=Math.min(len('ae'),D);ap=len('ap');
     const om={slot:{s:.85,f:.85},prof:{s:1,f:1},hem:{s:1.25,f:1},fin:{s:1.15,f:.8}}[op];
     sfm*=om.s;
-    fz=scale(m[4])*om.f*rf.f*(hss?.75:1);
+    fz=scale(m[4])*om.f*rf.f*(hss?(co?.8:.75):1);
     const ld=so/D;
     if(ld>5){sfm*=.8;fz*=.5;W.push(`Stick-out is ${f(ld,1)}×D. Expect deflection and chatter; feed halved and speed cut 20%. Use the shortest holder you can.`)}
     else if(ld>4){sfm*=.9;fz*=.7;W.push(`Stick-out is ${f(ld,1)}×D: feed reduced 30%, speed 10%.`)}
@@ -423,8 +428,8 @@ function table(){
   const d=.5,sc=p=>p/100*.5;
   $('mtu').textContent=mm?'(chip load and feed per rev at a 12.7 mm tool)':'(chip load and feed per rev at a 1/2 in tool)';
   const sp=v=>v?(mm?f(v*.3048,0):f(v,0)):'—',ln=v=>mm?f(v*25.4,3):f(v,4);
-  $('mt').innerHTML=`<thead><tr><th>Material</th><th>HSS ${mm?'m/min':'SFM'}</th><th>Carbide ${mm?'m/min':'SFM'}</th><th>Chip load ${mm?'mm':'in'}</th><th>Drill feed/rev</th><th>hp per in³/min</th></tr></thead><tbody>`+
-    M.map(m=>`<tr><td>${m[0]}</td><td>${sp(m[2])}</td><td>${sp(m[3])}</td><td>${ln(sc(m[4]))}</td><td>${ln(sc(m[5]))}</td><td>${f(m[6],2)}</td></tr>`).join('')+'</tbody>';
+  $('mt').innerHTML=`<thead><tr><th>Material</th><th>HSS ${mm?'m/min':'SFM'}</th><th>Cobalt ${mm?'m/min':'SFM'}</th><th>Carbide ${mm?'m/min':'SFM'}</th><th>Chip load ${mm?'mm':'in'}</th><th>Drill feed/rev</th><th>hp per in³/min</th></tr></thead><tbody>`+
+    M.map(m=>`<tr><td>${m[0]}</td><td>${sp(m[2])}</td><td>${sp(m[2]*CO[m[1]])}</td><td>${sp(m[3])}</td><td>${ln(sc(m[4]))}</td><td>${ln(sc(m[5]))}</td><td>${f(m[6],2)}</td></tr>`).join('')+'</tbody>';
 }
 
 // --- state & tool library ---
@@ -438,7 +443,7 @@ $('save').onclick=()=>{
   const all=tools().filter(x=>x.name!==name);all.push(t);all.sort((a,b)=>a.name.localeCompare(b.name));store.set('fs-tools',all);listTools();
   $('saved').value=String(all.findIndex(x=>x.name===name));$('tname').value='';
 };
-$('saved').onchange=()=>{const t=tools()[+$('saved').value];if(!t)return;
+$('saved').onchange=()=>{const t=tools()[+$('saved').value];if(!t)return;if(t.type=='drill')t.type='drill-'+(t.tm=='carb'?'carb':'hss');
   ['type','z','tm','coat'].forEach(k=>$(k).value=t[k]);['dia','loc','so','cr'].forEach(k=>setLen(k,t[k]));
   auto=true;defaults();calc()};
 $('del').onclick=()=>{const i=$('saved').value;if(i==='')return;const all=tools();all.splice(+i,1);store.set('fs-tools',all);listTools()};
@@ -455,7 +460,7 @@ $('f').addEventListener('input',e=>{
   if(id=='ae'||id=='ap')auto=false;
   if(id=='saved'||id=='tname'||id=='dsz')return;
   if(auto&&['type','dia','op','mat','loc','rig'].includes(id))defaults();
-  if(id=='type'&&$('type').value=='drill')$('z').value=2;
+  if(id=='type'&&$('type').value.startsWith('drill'))$('z').value=2;
   calc();
 });
 $('auto').onclick=()=>{auto=true;defaults();calc()};
@@ -473,30 +478,31 @@ DR.met=[...new Set(DR.met)].sort((a,b)=>a-b).map(v=>[v.toFixed(1)+' mm',v/25.4])
 const SER={frac:'Fractional',num:'Number',let:'Letter',met:'Metric'};
 let ser=store.get('fs-dser','frac');if(!DR[ser])ser='frac';
 $('dsz').innerHTML+=Object.keys(DR).map(k=>`<optgroup label="${SER[k]}">`+DR[k].map(d=>`<option value="${d[1]}">${esc(d[0])} — ${d[1].toFixed(4)} in / ${(d[1]*25.4).toFixed(2)} mm</option>`).join('')+'</optgroup>').join('');
-function hssDrill(D){ // HSS, uncoated, flood, hole up to 3×D
+function hssDrill(D,co){ // HSS or cobalt, uncoated, flood, hole up to 3×D
   const m=M[+$('mat').value],rf=[0,{s:1,f:1},{s:.9,f:.85},{s:.8,f:.7}][+$('rig').value];
-  const sfm=(m[2]||m[3]*.25)*.88*rf.s,fr=m[5]/100*.5*Math.pow(D/.5,.82)*rf.f*.8;
+  const sfm=(m[2]?m[2]*(co?CO[m[1]]:1):m[3]*(co&&m[0].includes('45')?.3:.2))*.88*rf.s,fr=m[5]/100*.5*Math.pow(D/.5,.82)*rf.f*.8;
   let rpm=3.8197*sfm/D;const mx=num('mrpm');if(mx>0&&rpm>mx)rpm=mx;
   return {rpm,fr,feed:rpm*fr,sfm};
 }
 function chart(){
   const m=M[+$('mat').value];
   $('dser').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s==ser));
-  const sp=hssDrill(.5).sfm;
-  $('dsub').textContent=`In ${m[0]} at ${mm?f(sp*.3048,0)+' m/min':f(sp,0)+' SFM'}. HSS, uncoated, flood coolant, holes up to 3×D; use a size to run it through the calculator for deeper holes, coatings or other coolant.`;
-  $('dwarn').innerHTML=m[2]?'':'<li>HSS drills are not suitable for hardened steel. Use carbide; the values below are a last-resort minimum.</li>';
-  $('dt').innerHTML=`<thead><tr><th>Size</th><th>Inch</th><th>mm</th><th>RPM</th><th>Feed/rev ${mm?'mm':'in'}</th><th>Feed ${mm?'mm/min':'in/min'}</th><th></th></tr></thead><tbody>`+
-    DR[ser].map(d=>{const r=hssDrill(d[1]);return `<tr><td><b>${esc(d[0])}</b></td><td>${d[1].toFixed(4)}</td><td>${(d[1]*25.4).toFixed(2)}</td><td>${f(r.rpm,0)}</td><td>${mm?f(r.fr*25.4,3):f(r.fr,4)}</td><td>${mm?f(r.feed*25.4,0):f(r.feed,2)}</td><td><button type="button" class="use" data-d="${d[1]}">Use</button></td></tr>`}).join('')+'</tbody>';
+  const sv2=v=>mm?f(v*.3048,0)+' m/min':f(v,0)+' SFM';
+  $('dsub').textContent=`In ${m[0]}: HSS at ${sv2(hssDrill(.5).sfm)}, cobalt at ${sv2(hssDrill(.5,1).sfm)}. Uncoated, flood coolant, holes up to 3×D. Use a size to run it through the calculator for deeper holes, coatings or other coolant.`;
+  $('dwarn').innerHTML=m[2]?'':'<li>HSS and cobalt drills are not suitable for hardened steel. Use carbide; the values below are a last-resort minimum.</li>';
+  $('dt').innerHTML=`<thead><tr><th>Size</th><th>Inch</th><th>mm</th><th>Feed/rev ${mm?'mm':'in'}</th><th>HSS RPM</th><th>HSS feed ${mm?'mm/min':'in/min'}</th><th>Cobalt RPM</th><th>Cobalt feed ${mm?'mm/min':'in/min'}</th><th>Use</th></tr></thead><tbody>`+
+    DR[ser].map(d=>{const r=hssDrill(d[1]),c=hssDrill(d[1],1),fd=v=>mm?f(v*25.4,0):f(v,2);return `<tr><td><b>${esc(d[0])}</b></td><td>${d[1].toFixed(4)}</td><td>${(d[1]*25.4).toFixed(2)}</td><td>${mm?f(r.fr*25.4,3):f(r.fr,4)}</td><td>${f(r.rpm,0)}</td><td>${fd(r.feed)}</td><td>${f(c.rpm,0)}</td><td>${fd(c.feed)}</td><td><button type="button" class="use" data-d="${d[1]}" data-m="hss">HSS</button> · <button type="button" class="use" data-d="${d[1]}" data-m="co">Co</button></td></tr>`}).join('')+'</tbody>';
 }
 $('dser').onclick=e=>{const b=e.target.closest('button');if(!b)return;ser=b.dataset.s;store.set('fs-dser',ser);chart()};
 $('dt').onclick=e=>{const b=e.target.closest('.use');if(!b)return;
-  $('type').value='drill';$('tm').value='hss';$('coat').value='none';$('z').value=2;setLen('dia',+b.dataset.d);setLen('hd',3*+b.dataset.d);$('cool').value='flood';
+  $('type').value='drill-'+b.dataset.m;$('coat').value='none';$('z').value=2;setLen('dia',+b.dataset.d);setLen('hd',3*+b.dataset.d);$('cool').value='flood';
   calc();window.scrollTo({top:$('f').getBoundingClientRect().top+scrollY-12,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
 $('dsz').onchange=()=>{if($('dsz').value){setLen('dia',+$('dsz').value);calc()}};
 
 // --- start ---
 const s0=store.get('fs-state',null);
-if(s0&&s0.v){FIELDS.forEach(k=>{if(s0.v[k]!=null&&s0.v[k]!=='')$(k).value=s0.v[k]});mm=!!s0.mm;auto=s0.auto!==false;
+if(s0&&s0.v){if(s0.v.type=='drill')s0.v.type='drill-'+(s0.v.tm=='carb'?'carb':'hss');
+  FIELDS.forEach(k=>{if(s0.v[k]!=null&&s0.v[k]!=='')$(k).value=s0.v[k]});mm=!!s0.mm;auto=s0.auto!==false;
   document.querySelectorAll('.u').forEach(e=>e.textContent=mm?'mm':'in');$('uIn').setAttribute('aria-pressed',!mm);$('uMm').setAttribute('aria-pressed',mm);
   document.querySelector('.fu').textContent=mm?'mm/min':'in/min';document.querySelector('.pu').textContent=mm?'kW':'hp';}
 if(!$('ae').value||!$('ap').value||auto)defaults();

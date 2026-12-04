@@ -124,6 +124,9 @@ a{color:var(--br)}
       <label>Coolant<select id="cool"><option value="flood">Flood</option><option value="tsc">Through-spindle</option><option value="mist">Mist / air / dry</option></select></label>
     </div>
   </fieldset>
+  <fieldset><legend>Feed per tooth (FPT)</legend>
+    <label>Your FPT <small class="u">in</small> <small>· optional, from your tool maker's chart</small><input id="fpt" type="number" step="any" min="0" inputmode="decimal"></label>
+  </fieldset>
   <fieldset><legend>Machine</legend>
     <label>Setup rigidity<select id="rig"><option value="1">Rigid VMC / HMC</option><option value="2">Light VMC / bench CNC</option><option value="3">Router / manual mill</option></select></label>
     <div class="row">
@@ -226,12 +229,12 @@ const $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let mm=false,auto=true,last={};
-const LEN=['dia','loc','so','cr','ae','ap','hd'];
+const LEN=['dia','loc','so','cr','ae','ap','hd','fpt'];
 $('mat').innerHTML=Object.keys(GN).map(g=>`<optgroup label="${GN[g]}">`+M.map((m,i)=>m[1]==g?`<option value="${i}">${m[0]}</option>`:'').join('')+'</optgroup>').join('');
 $('mat').value='0';
 const num=id=>{const v=parseFloat($(id).value);return isFinite(v)?v:0};
 const len=id=>num(id)/(mm?25.4:1); // read a length in inches
-const setLen=(id,inch)=>{$(id).value=+(mm?inch*25.4:inch).toFixed(mm?2:4)};
+const setLen=(id,inch)=>{$(id).value=+(mm?inch*25.4:inch).toFixed(id=='fpt'?(mm?3:5):(mm?2:4))};
 const f=(v,d)=>v.toLocaleString(undefined,{maximumFractionDigits:d,minimumFractionDigits:d});
 
 function defaults(){
@@ -270,8 +273,11 @@ function calc(){
     ae=Math.min(len('ae'),D);ap=len('ap');
     const om={slot:{s:.85,f:.85},prof:{s:1,f:1},hem:{s:1.25,f:1},fin:{s:1.15,f:.8}}[op];
     sfm*=om.s;
-    fz=scale(m[4])*om.f*rf.f*(hss?(co?.8:.75):1);
-    const ld=so/D;
+    const fzAuto=scale(m[4])*om.f*rf.f*(hss?(co?.8:.75):1),user=len('fpt');
+    $('fpt').placeholder='Auto: '+fmtLen(fzAuto,true);
+    fz=user>0?user:fzAuto;
+    if(user>0)T.push(`Using your FPT of ${fmtLen(user,true)} (calculator would suggest ${fmtLen(fzAuto,true)}). Stick-out and chip-thinning adjustments still apply on top.`);
+    const ld=so/D-1e-9;
     if(ld>5){sfm*=.8;fz*=.5;W.push(`Stick-out is ${f(ld,1)}×D. Expect deflection and chatter; feed halved and speed cut 20%. Use the shortest holder you can.`)}
     else if(ld>4){sfm*=.9;fz*=.7;W.push(`Stick-out is ${f(ld,1)}×D: feed reduced 30%, speed 10%.`)}
     else if(ld>3){fz*=.85;T.push(`Stick-out ${f(ld,1)}×D: feed reduced 15%.`)}
@@ -283,7 +289,7 @@ function calc(){
     if(t=='bull'&&cr>0&&ap>0&&ap<cr){const s=Math.sqrt(1-Math.pow((cr-ap)/cr,2));De=D-2*cr+2*cr*s;ax=1/s}
     let tf=ct*ax;
     if(tf>4){W.push(`Width or depth of cut is so light that full chip-thinning compensation would be ${f(tf,1)}×. Capped at 4× to protect the tool; take a wider cut if you can.`);tf=4}
-    fz*=tf;
+    o.fzBase=fz;fz*=tf;
     rpm=3.8197*sfm/De;
     o.rpmIdeal=rpm;
     if(rpm>num('mrpm')&&num('mrpm')>0){rpm=num('mrpm');T.push(`Spindle limited to ${f(rpm,0)} RPM (ideal ${f(o.rpmIdeal,0)}). Running slower; chip load kept, so feed drops with it.`)}
@@ -301,7 +307,10 @@ function calc(){
   } else {
     const hd=len("hd"),cool=$("cool").value,ratio=hd/D-1e-9;
     sfm*=.8*(hss?1.1:1);
-    let fr=scale(m[5])*rf.f*(hss?.8:1);
+    const frAuto=scale(m[5])*rf.f*(hss?.8:1),user=len('fpt');
+    $('fpt').placeholder='Auto: '+fmtLen(frAuto/2,true);
+    let fr=user>0?user*2:frAuto;
+    if(user>0)T.push(`Using your FPT of ${fmtLen(user,true)} (${fmtLen(user*2,true)} per rev; calculator would suggest ${fmtLen(frAuto/2,true)} FPT). Depth reductions still apply.`);
     if(cool=='tsc')sfm*=1.1;
     if(cool=='mist')sfm*=.85;
     let dk=ratio<=3?1:ratio<=5?.9:ratio<=8?.8:.7;
@@ -334,7 +343,8 @@ function calc(){
   const sfmA=rpm*De/3.8197;
   const cells=[
     ['Surface speed',mm?f(sfmA*.3048,0)+' m/min':f(sfmA,0)+' SFM'],
-    drill?['Feed per rev',fmtLen(o.fr,true)]:['Chip load / tooth',fmtLen(fz,true)],
+    ['Feed per tooth (FPT)',fmtLen(fz,true)],
+    drill?['Feed per rev',fmtLen(o.fr,true)]:['FPT before thinning',fmtLen(o.fzBase,true)],
     drill?['Peck',o.peck]:['Chip thinning',ct>1?'× '+f(ct,2):'None (ae ≥ ½D)'],
     ...info.map(i=>[i[0],fmtLen(i[1])]),
     ['Metal removal',mm?f(mrr*16.387,1)+' cm³/min':f(mrr,2)+' in³/min'],
@@ -414,7 +424,7 @@ const ro=new ResizeObserver(draw);ro.observe(sv);
 function setUnits(toMm){
   if(toMm==mm)return;
   const v={};LEN.forEach(id=>v[id]=len(id));const fd=num('mfeed')/(mm?25.4:1),hp=num('mhp')*(mm?1/.7457:1);
-  mm=toMm;LEN.forEach(id=>setLen(id,v[id]));
+  mm=toMm;LEN.forEach(id=>{if($(id).value!=='')setLen(id,v[id])});
   $('mfeed').value=+(mm?fd*25.4:fd).toFixed(0);$('mhp').value=+(mm?hp*.7457:hp).toFixed(1);
   document.querySelectorAll('.u').forEach(e=>e.textContent=mm?'mm':'in');
   $('uIn').setAttribute('aria-pressed',!mm);$('uMm').setAttribute('aria-pressed',mm);
@@ -426,14 +436,14 @@ $('uIn').onclick=()=>setUnits(false);$('uMm').onclick=()=>setUnits(true);
 // --- reference table ---
 function table(){
   const d=.5,sc=p=>p/100*.5;
-  $('mtu').textContent=mm?'(chip load and feed per rev at a 12.7 mm tool)':'(chip load and feed per rev at a 1/2 in tool)';
+  $('mtu').textContent=mm?'(FPT and feed per rev at a 12.7 mm tool)':'(FPT and feed per rev at a 1/2 in tool)';
   const sp=v=>v?(mm?f(v*.3048,0):f(v,0)):'—',ln=v=>mm?f(v*25.4,3):f(v,4);
-  $('mt').innerHTML=`<thead><tr><th>Material</th><th>HSS ${mm?'m/min':'SFM'}</th><th>Cobalt ${mm?'m/min':'SFM'}</th><th>Carbide ${mm?'m/min':'SFM'}</th><th>Chip load ${mm?'mm':'in'}</th><th>Drill feed/rev</th><th>hp per in³/min</th></tr></thead><tbody>`+
+  $('mt').innerHTML=`<thead><tr><th>Material</th><th>HSS ${mm?'m/min':'SFM'}</th><th>Cobalt ${mm?'m/min':'SFM'}</th><th>Carbide ${mm?'m/min':'SFM'}</th><th>End mill FPT ${mm?'mm':'in'}</th><th>Drill feed/rev</th><th>hp per in³/min</th></tr></thead><tbody>`+
     M.map(m=>`<tr><td>${m[0]}</td><td>${sp(m[2])}</td><td>${sp(m[2]*CO[m[1]])}</td><td>${sp(m[3])}</td><td>${ln(sc(m[4]))}</td><td>${ln(sc(m[5]))}</td><td>${f(m[6],2)}</td></tr>`).join('')+'</tbody>';
 }
 
 // --- state & tool library ---
-const FIELDS=['type','dia','z','tm','coat','loc','so','cr','mat','op','ae','ap','hd','cool','rig','mrpm','mhp','mfeed'];
+const FIELDS=['type','dia','z','tm','coat','loc','so','cr','mat','op','ae','ap','hd','cool','rig','mrpm','mhp','mfeed','fpt'];
 function saveState(){store.set('fs-state',{mm,auto,v:Object.fromEntries(FIELDS.map(k=>[k,$(k).value]))})}
 function tools(){return store.get('fs-tools',[])}
 function listTools(){$('saved').innerHTML='<option value="">Choose a saved tool</option>'+tools().map((t,i)=>`<option value="${i}">${esc(t.name)}</option>`).join('')}
@@ -490,8 +500,8 @@ function chart(){
   const sv2=v=>mm?f(v*.3048,0)+' m/min':f(v,0)+' SFM';
   $('dsub').textContent=`In ${m[0]}: HSS at ${sv2(hssDrill(.5).sfm)}, cobalt at ${sv2(hssDrill(.5,1).sfm)}. Uncoated, flood coolant, holes up to 3×D. Use a size to run it through the calculator for deeper holes, coatings or other coolant.`;
   $('dwarn').innerHTML=m[2]?'':'<li>HSS and cobalt drills are not suitable for hardened steel. Use carbide; the values below are a last-resort minimum.</li>';
-  $('dt').innerHTML=`<thead><tr><th>Size</th><th>Inch</th><th>mm</th><th>Feed/rev ${mm?'mm':'in'}</th><th>HSS RPM</th><th>HSS feed ${mm?'mm/min':'in/min'}</th><th>Cobalt RPM</th><th>Cobalt feed ${mm?'mm/min':'in/min'}</th><th>Use</th></tr></thead><tbody>`+
-    DR[ser].map(d=>{const r=hssDrill(d[1]),c=hssDrill(d[1],1),fd=v=>mm?f(v*25.4,0):f(v,2);return `<tr><td><b>${esc(d[0])}</b></td><td>${d[1].toFixed(4)}</td><td>${(d[1]*25.4).toFixed(2)}</td><td>${mm?f(r.fr*25.4,3):f(r.fr,4)}</td><td>${f(r.rpm,0)}</td><td>${fd(r.feed)}</td><td>${f(c.rpm,0)}</td><td>${fd(c.feed)}</td><td><button type="button" class="use" data-d="${d[1]}" data-m="hss">HSS</button> · <button type="button" class="use" data-d="${d[1]}" data-m="co">Co</button></td></tr>`}).join('')+'</tbody>';
+  $('dt').innerHTML=`<thead><tr><th>Size</th><th>Inch</th><th>mm</th><th>FPT ${mm?'mm':'in'}</th><th>Feed/rev ${mm?'mm':'in'}</th><th>HSS RPM</th><th>HSS feed ${mm?'mm/min':'in/min'}</th><th>Cobalt RPM</th><th>Cobalt feed ${mm?'mm/min':'in/min'}</th><th>Use</th></tr></thead><tbody>`+
+    DR[ser].map(d=>{const r=hssDrill(d[1]),c=hssDrill(d[1],1),fd=v=>mm?f(v*25.4,0):f(v,2);return `<tr><td><b>${esc(d[0])}</b></td><td>${d[1].toFixed(4)}</td><td>${(d[1]*25.4).toFixed(2)}</td><td>${mm?f(r.fr*12.7,3):f(r.fr/2,4)}</td><td>${mm?f(r.fr*25.4,3):f(r.fr,4)}</td><td>${f(r.rpm,0)}</td><td>${fd(r.feed)}</td><td>${f(c.rpm,0)}</td><td>${fd(c.feed)}</td><td><button type="button" class="use" data-d="${d[1]}" data-m="hss">HSS</button> · <button type="button" class="use" data-d="${d[1]}" data-m="co">Co</button></td></tr>`}).join('')+'</tbody>';
 }
 $('dser').onclick=e=>{const b=e.target.closest('button');if(!b)return;ser=b.dataset.s;store.set('fs-dser',ser);chart()};
 $('dt').onclick=e=>{const b=e.target.closest('.use');if(!b)return;

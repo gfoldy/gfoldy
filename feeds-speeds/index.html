@@ -89,7 +89,8 @@ a{color:var(--br)}
     <label>Type<select id="type">
       <option value="flat">Flat end mill</option><option value="ball">Ball nose end mill</option>
       <option value="bull">Bull nose (corner radius)</option>
-      <optgroup label="Drills"><option value="drill-hss">HSS drill (M2 / M7)</option><option value="drill-co">Cobalt drill (M35 / M42)</option><option value="drill-carb">Solid carbide drill</option></optgroup></select></label>
+      <optgroup label="Drills"><option value="drill-hss">HSS drill (M2 / M7)</option><option value="drill-co">Cobalt drill (M35 / M42)</option><option value="drill-carb">Solid carbide drill</option></optgroup>
+      <optgroup label="Spot drills"><option value="spot-hss">HSS spot drill</option><option value="spot-co">Cobalt spot drill</option><option value="spot-carb">Carbide spot drill</option></optgroup></select></label>
     <div class="row">
       <label>Diameter <small class="u">in</small><input id="dia" type="number" step="any" min="0" inputmode="decimal" value="0.5"></label>
       <label class="em">Flutes<input id="z" type="number" min="1" max="12" step="1" value="3"></label>
@@ -122,6 +123,13 @@ a{color:var(--br)}
     <div class="row">
       <label>Hole depth <small class="u">in</small><input id="hd" type="number" step="any" min="0" value="1"></label>
       <label>Coolant<select id="cool"><option value="flood">Flood</option><option value="tsc">Through-spindle</option><option value="mist">Mist / air / dry</option></select></label>
+    </div>
+  </fieldset>
+  <fieldset class="sp hidden"><legend>Spot</legend>
+    <label>Point angle<select id="sang"><option value="90">90° (spot and chamfer)</option><option value="118">118°</option><option value="120" selected>120°</option><option value="142">142°</option></select></label>
+    <div class="row">
+      <label>Next drill Ø <small class="u">in</small> <small>· optional</small><input id="ndd" type="number" step="any" min="0" inputmode="decimal"></label>
+      <label>Spot Ø <small class="u">in</small> <small>· optional</small><input id="sdia" type="number" step="any" min="0" inputmode="decimal"></label>
     </div>
   </fieldset>
   <fieldset><legend>Feed per tooth (FPT)</legend>
@@ -229,7 +237,7 @@ const $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let mm=false,auto=true,last={};
-const LEN=['dia','loc','so','cr','ae','ap','hd','fpt'];
+const LEN=['dia','loc','so','cr','ae','ap','hd','fpt','ndd','sdia'];
 $('mat').innerHTML=Object.keys(GN).map(g=>`<optgroup label="${GN[g]}">`+M.map((m,i)=>m[1]==g?`<option value="${i}">${m[0]}</option>`:'').join('')+'</optgroup>').join('');
 $('mat').value='0';
 const num=id=>{const v=parseFloat($(id).value);return isFinite(v)?v:0};
@@ -247,12 +255,13 @@ function defaults(){
 }
 
 function calc(){
-  const tt=$('type').value,drill=tt.startsWith('drill'),t=drill?'drill':tt,m=M[+$('mat').value],g=m[1];
-  const tmv=drill?tt.slice(6):$('tm').value,co=tmv=='co';
+  const tt=$('type').value,spot=tt.startsWith('spot'),drill=tt.startsWith('drill')||spot,t=spot?'spot':drill?'drill':tt,m=M[+$('mat').value],g=m[1];
+  const tmv=drill?tt.split('-')[1]:$('tm').value,co=tmv=='co';
   const D=len('dia'),z=Math.max(1,Math.round(num('z'))),hss=tmv!='carb',coat=$('coat').value,rig=+$('rig').value;
   const W=[],T=[];
   document.querySelectorAll('.em').forEach(e=>e.classList.toggle('hidden',drill));
-  document.querySelector('.dr').classList.toggle('hidden',!drill);
+  document.querySelector('.dr').classList.toggle('hidden',!drill||spot);
+  document.querySelector('.sp').classList.toggle('hidden',!spot);
   document.querySelector('.bullonly').classList.toggle('hidden',t!='bull');
   if(!(D>0)){$('oRpm').textContent='–';$('oFeed').textContent='–';$('kv').innerHTML='';$('warn').innerHTML='<li>Enter a tool diameter.</li>';$('gc').innerHTML='';return}
   const nf=g=='N'||g=='O';
@@ -304,6 +313,30 @@ function calc(){
     const ramp={N:3,O:5,P:2,K:2,M:1,S:1,H:.5}[g];
     o.ramp=ramp;o.plunge=feed*.3;
     T.push(`Ramp in at ${ramp}° or helix at 1.3–1.8×D bore; straight plunge only with a center-cutting tool at about ${fmtFeed(feed*.3)}.`);
+  } else if(spot){
+    const ang=+$('sang').value,th=Math.tan(ang/2*Math.PI/180),nd=len('ndd');
+    let sd=len('sdia');
+    const sdAuto=nd>0?(ang==90?nd+.01:nd*.9):D*.5;
+    $('sdia').placeholder='Auto: '+fmtLen(Math.min(sdAuto,D));
+    if(!(sd>0))sd=sdAuto;
+    if(sd>D){W.push(`Spot Ø ${fmtLen(sd)} is wider than the spot drill. Use a bigger spot drill or a chamfer mill.`);sd=D}
+    sfm*=.8*(hss?1.1:1);
+    const frAuto=scale(m[5])*rf.f*(hss?.8:1)*.5,user=len('fpt');
+    $('fpt').placeholder='Auto: '+fmtLen(frAuto/2,true);
+    const fr=user>0?user*2:frAuto;
+    if(user>0)T.push(`Using your FPT of ${fmtLen(user,true)} (calculator would suggest ${fmtLen(frAuto/2,true)}).`);
+    rpm=3.8197*sfm/D;o.rpmIdeal=rpm;
+    if(rpm>num('mrpm')&&num('mrpm')>0){rpm=num('mrpm');T.push(`Spindle limited to ${f(rpm,0)} RPM (ideal ${f(o.rpmIdeal,0)}).`)}
+    feed=rpm*fr;fz=fr/2;o.fr=fr;
+    const dep=sd/2/th;
+    mrr=Math.PI*sd*sd/12*feed;
+    o.sd=sd;o.dep=dep;o.ang=ang;o.time=dep/feed*60+.25;
+    if(nd>0&&ang<118)T.push(`A 90° spot under a 118–140° drill lets the drill's corners touch first. Fine with HSS/cobalt drills when you want the chamfer; for carbide drills use a 142° spot.`);
+    else if(nd>0)T.push(`Spot angle ${ang}° is at least the drill's point angle (match 118° drills with 118–120°, 135–140° drills with 142°), so the drill tip centres first.`);
+    T.push(nd>0&&ang==90?`Spot Ø = drill + ${fmtLen(.01)} leaves a small chamfer on the hole edge.`:'Spot only deep enough to locate the drill; go wider with a 90° spot if you also want a chamfer.');
+    T.push('Dwell 0.1–0.25 s at the bottom (G82) for a clean, round spot.');
+    const zz=mm?-dep*25.4:-dep;
+    o.gc=`S${Math.round(rpm)} M03\nG82 X0 Y0 Z${zz.toFixed(mm?3:4)} R${mm?'2.5':'0.1'} P250 F${(mm?feed*25.4:feed).toFixed(mm?0:2)}\n(P250 = 0.25 s dwell on Fanuc-style controls; check yours)`;
   } else {
     const hd=len("hd"),cool=$("cool").value,ratio=hd/D-1e-9;
     sfm*=.8*(hss?1.1:1);
@@ -345,17 +378,18 @@ function calc(){
     ['Surface speed',mm?f(sfmA*.3048,0)+' m/min':f(sfmA,0)+' SFM'],
     ['Feed per tooth (FPT)',fmtLen(fz,true)],
     drill?['Feed per rev',fmtLen(o.fr,true)]:['FPT before thinning',fmtLen(o.fzBase,true)],
-    drill?['Peck',o.peck]:['Chip thinning',ct>1?'× '+f(ct,2):'None (ae ≥ ½D)'],
+    spot?['Spot depth',fmtLen(o.dep)]:drill?['Peck',o.peck]:['Chip thinning',ct>1?'× '+f(ct,2):'None (ae ≥ ½D)'],
     ...info.map(i=>[i[0],fmtLen(i[1])]),
+    ...(spot?[['Spot Ø',fmtLen(o.sd)]]:[]),
     ['Metal removal',mm?f(mrr*16.387,1)+' cm³/min':f(mrr,2)+' in³/min'],
     ['Torque',mm?f(torque*1.3558,1)+' N·m':f(torque,1)+' lb·ft'],
-    drill?['Time per hole',f(o.time,1)+' s']:['Plunge feed',fmtFeed(o.plunge)],
+    drill?[spot?'Time per spot':'Time per hole',f(o.time,1)+' s']:['Plunge feed',fmtFeed(o.plunge)],
   ];
   const pct=mhp>0?Math.min(100,hp/mhp*100):0;
   $('kv').innerHTML=cells.map(c=>`<div><b>${esc(c[1])}</b><span>${c[0]}</span></div>`).join('')+
     `<div><b>${fmtP(hp)}</b><span>Spindle power${mhp>0?' · '+f(hp/mhp*100,0)+'% of machine':''}</span><div class="meter"><i class="${pct>85?'hot':''}" style="width:${pct}%"></i></div></div>`;
   $('warn').innerHTML=W.map(w=>`<li>${esc(w)}</li>`).join('')+T.map(w=>`<li class="tip">${esc(w)}</li>`).join('');
-  $('gc').innerHTML=drill?`<div class="cap" style="margin-top:14px">Drill cycle</div><pre>${esc(o.gc)}</pre>`:'';
+  $('gc').innerHTML=drill?`<div class="cap" style="margin-top:14px">${spot?'Spot':'Drill'} cycle</div><pre>${esc(o.gc)}</pre>`:'';
   last={t,D,De,ae,ap,cr:len('cr'),drill,o,rpm,feed,fz,sfm:sfmA,mat:m[0],z,hp};
   draw();
   saveState();
@@ -374,7 +408,17 @@ function draw(){
   const br=cs.getPropertyValue('--br'),st=cs.getPropertyValue('--stock'),mu=cs.getPropertyValue('--mut'),pan=cs.getPropertyValue('--pan');
   const narrow=W<520;let s='';
   const lbl=(x,y,t,a='middle',c=mu)=>`<text x="${x}" y="${y}" text-anchor="${a}" font-size="13" fill="${c}">${esc(t)}</text>`;
-  if(L.drill){
+  if(L.t=='spot'){
+    const cx=W/2,top=Math.max(90,H*.45),Rpx=Math.min(W*.14,70),th=Math.tan(L.o.ang/2*Math.PI/180);
+    const sr=L.o.sd/L.D*Rpx,dp=sr/th,tipY=top+dp,shY=tipY-Rpx/th;
+    s+=`<rect x="0" y="${top}" width="${W}" height="${H-top}" fill="${st}"/>`;
+    s+=`<path d="M${cx-sr} ${top} L${cx} ${tipY} L${cx+sr} ${top}Z" fill="${pan}"/>`;
+    s+=`<path d="M${cx-Rpx} 26 V${shY} L${cx} ${tipY} L${cx+Rpx} ${shY} V26Z" fill="${ink}" opacity=".85"/>`;
+    s+=`<line x1="${cx-sr}" x2="${cx+sr}" y1="${top+14}" y2="${top+14}" stroke="${br}" stroke-width="2"/>`;
+    s+=`<line x1="${cx+Rpx+14}" x2="${cx+Rpx+14}" y1="${top}" y2="${tipY}" stroke="${br}" stroke-width="2"/>`+lbl(cx+Rpx+20,(top+tipY)/2+4,'depth '+fmtLen(L.o.dep),'start',br);
+    s+=lbl(cx,Math.min(H-8,tipY+24),'spot Ø '+fmtLen(L.o.sd)+' · '+L.o.ang+'°','middle',ink);
+    s+=lbl(cx,18,'Ø '+fmtLen(L.D),'middle',ink);
+  } else if(L.drill){
     const cx=W/2,top=58,Rpx=Math.min(W*.12,60),depth=Math.min(H-90,Math.max(30,L.o.ratio*2*Rpx));
     s+=`<rect x="0" y="${top}" width="${W}" height="${H-top}" fill="${st}"/>`;
     s+=`<rect x="${cx-Rpx}" y="${top}" width="${2*Rpx}" height="${depth}" fill="${pan}"/>`;
@@ -443,18 +487,18 @@ function table(){
 }
 
 // --- state & tool library ---
-const FIELDS=['type','dia','z','tm','coat','loc','so','cr','mat','op','ae','ap','hd','cool','rig','mrpm','mhp','mfeed','fpt'];
+const FIELDS=['type','dia','z','tm','coat','loc','so','cr','mat','op','ae','ap','hd','cool','rig','mrpm','mhp','mfeed','fpt','sang','ndd','sdia'];
 function saveState(){store.set('fs-state',{mm,auto,v:Object.fromEntries(FIELDS.map(k=>[k,$(k).value]))})}
 function tools(){return store.get('fs-tools',[])}
 function listTools(){$('saved').innerHTML='<option value="">Choose a saved tool</option>'+tools().map((t,i)=>`<option value="${i}">${esc(t.name)}</option>`).join('')}
 $('save').onclick=()=>{
   const name=$('tname').value.trim()||`${$('type').selectedOptions[0].text} ${fmtLen(len('dia'))}`;
-  const t={name,type:$('type').value,z:$('z').value,tm:$('tm').value,coat:$('coat').value,dia:len('dia'),loc:len('loc'),so:len('so'),cr:len('cr')};
+  const t={name,sang:$('sang').value,type:$('type').value,z:$('z').value,tm:$('tm').value,coat:$('coat').value,dia:len('dia'),loc:len('loc'),so:len('so'),cr:len('cr')};
   const all=tools().filter(x=>x.name!==name);all.push(t);all.sort((a,b)=>a.name.localeCompare(b.name));store.set('fs-tools',all);listTools();
   $('saved').value=String(all.findIndex(x=>x.name===name));$('tname').value='';
 };
 $('saved').onchange=()=>{const t=tools()[+$('saved').value];if(!t)return;if(t.type=='drill')t.type='drill-'+(t.tm=='carb'?'carb':'hss');
-  ['type','z','tm','coat'].forEach(k=>$(k).value=t[k]);['dia','loc','so','cr'].forEach(k=>setLen(k,t[k]));
+  ['type','z','tm','coat'].forEach(k=>$(k).value=t[k]);if(t.sang)$('sang').value=t.sang;['dia','loc','so','cr'].forEach(k=>setLen(k,t[k]));
   auto=true;defaults();calc()};
 $('del').onclick=()=>{const i=$('saved').value;if(i==='')return;const all=tools();all.splice(+i,1);store.set('fs-tools',all);listTools()};
 $('copy').onclick=async()=>{
@@ -470,7 +514,7 @@ $('f').addEventListener('input',e=>{
   if(id=='ae'||id=='ap')auto=false;
   if(id=='saved'||id=='tname'||id=='dsz')return;
   if(auto&&['type','dia','op','mat','loc','rig'].includes(id))defaults();
-  if(id=='type'&&$('type').value.startsWith('drill'))$('z').value=2;
+  if(id=='type'&&/^(drill|spot)/.test($('type').value))$('z').value=2;
   calc();
 });
 $('auto').onclick=()=>{auto=true;defaults();calc()};

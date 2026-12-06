@@ -90,25 +90,29 @@ a{color:var(--br)}
       <option value="flat">Flat end mill</option><option value="ball">Ball nose end mill</option>
       <option value="bull">Bull nose (corner radius)</option>
       <optgroup label="Drills"><option value="drill-hss">HSS drill (M2 / M7)</option><option value="drill-co">Cobalt drill (M35 / M42)</option><option value="drill-carb">Solid carbide drill</option></optgroup>
-      <optgroup label="Spot drills"><option value="spot-hss">HSS spot drill</option><option value="spot-co">Cobalt spot drill</option><option value="spot-carb">Carbide spot drill</option></optgroup></select></label>
+      <optgroup label="Spot drills"><option value="spot-hss">HSS spot drill</option><option value="spot-co">Cobalt spot drill</option><option value="spot-carb">Carbide spot drill</option></optgroup>
+      <optgroup label="Taps"><option value="tap-hss">HSS tap</option><option value="tap-co">Cobalt tap</option><option value="tap-carb">Carbide tap</option></optgroup>
+      <optgroup label="Chamfer mills and countersinks"><option value="cham-hss">HSS chamfer mill / countersink</option><option value="cham-co">Cobalt chamfer mill / countersink</option><option value="cham-carb">Carbide chamfer mill / countersink</option></optgroup>
+      <optgroup label="Reamers"><option value="ream-hss">HSS reamer</option><option value="ream-co">Cobalt reamer</option><option value="ream-carb">Carbide reamer</option></optgroup>
+      <optgroup label="Face and thread mills"><option value="face">Face mill (carbide inserts)</option><option value="tmill">Thread mill (solid carbide)</option></optgroup></select></label>
     <div class="row">
-      <label>Diameter <small class="u">in</small><input id="dia" type="number" step="any" min="0" inputmode="decimal" value="0.5"></label>
-      <label class="em">Flutes<input id="z" type="number" min="1" max="12" step="1" value="3"></label>
+      <label data-k="flat ball bull drill spot cham ream face tmill">Diameter <small class="u">in</small><input id="dia" type="number" step="any" min="0" inputmode="decimal" value="0.5"></label>
+      <label data-k="flat ball bull cham ream face tmill">Flutes<input id="z" type="number" min="1" max="12" step="1" value="3"></label>
     </div>
     <div class="row">
-      <label class="em">Tool material<select id="tm"><option value="carb">Solid carbide</option><option value="hss">HSS (M2 / M7)</option><option value="co">Cobalt (M35 / M42)</option></select></label>
+      <label data-k="flat ball bull">Tool material<select id="tm"><option value="carb">Solid carbide</option><option value="hss">HSS (M2 / M7)</option><option value="co">Cobalt (M35 / M42)</option></select></label>
       <label>Coating<select id="coat"><option value="none">Uncoated</option><option value="tin">TiN</option><option value="ticn">TiCN</option><option value="altin">AlTiN / TiAlN</option><option value="dlc">ZrN / DLC / diamond</option></select></label>
     </div>
-    <div class="row em">
+    <div class="row" data-k="flat ball bull">
       <label>Flute length <small class="u">in</small><input id="loc" type="number" step="any" min="0" value="1.25"></label>
       <label>Stick-out <small class="u">in</small><input id="so" type="number" step="any" min="0" value="1.5"></label>
     </div>
-    <label class="bullonly">Corner radius <small class="u">in</small><input id="cr" type="number" step="any" min="0" value="0.03"></label>
+    <label data-k="bull">Corner radius <small class="u">in</small><input id="cr" type="number" step="any" min="0" value="0.03"></label>
   </fieldset>
   <fieldset><legend>Material</legend>
     <label>Workpiece<select id="mat"></select></label>
   </fieldset>
-  <fieldset class="em"><legend>How you're cutting</legend>
+  <fieldset data-k="flat ball bull"><legend>How you're cutting</legend>
     <label>Operation<select id="op">
       <option value="slot">Slotting (full width)</option><option value="prof" selected>Profile / side milling</option>
       <option value="hem">HEM / adaptive / trochoidal</option><option value="fin">Finishing pass</option></select></label>
@@ -118,21 +122,44 @@ a{color:var(--br)}
     </div>
     <button type="button" class="btn" id="auto">Use suggested depths</button>
   </fieldset>
-  <fieldset class="dr hidden"><legend>Hole</legend>
-    <label>Standard drill size<select id="dsz"><option value="">Pick a size, or type a diameter</option></select></label>
+  <fieldset data-k="drill ream"><legend>Hole</legend>
+    <label>Standard size<select id="dsz"><option value="">Pick a size, or type a diameter</option></select></label>
     <div class="row">
       <label>Hole depth <small class="u">in</small><input id="hd" type="number" step="any" min="0" value="1"></label>
       <label>Coolant<select id="cool"><option value="flood">Flood</option><option value="tsc">Through-spindle</option><option value="mist">Mist / air / dry</option></select></label>
     </div>
   </fieldset>
-  <fieldset class="sp hidden"><legend>Spot</legend>
+  <fieldset data-k="spot"><legend>Spot</legend>
     <label>Point angle<select id="sang"><option value="90">90° (spot and chamfer)</option><option value="118">118°</option><option value="120" selected>120°</option><option value="142">142°</option></select></label>
     <div class="row">
       <label>Next drill Ø <small class="u">in</small> <small>· optional</small><input id="ndd" type="number" step="any" min="0" inputmode="decimal"></label>
       <label>Spot Ø <small class="u">in</small> <small>· optional</small><input id="sdia" type="number" step="any" min="0" inputmode="decimal"></label>
     </div>
   </fieldset>
-  <fieldset><legend>Feed per tooth (FPT)</legend>
+  <fieldset data-k="tap tmill"><legend>Thread</legend>
+    <label>Thread<select id="thr"></select></label>
+    <div class="row">
+      <label data-k="tap">Tap style<select id="tapk"><option value="cut">Cut tap</option><option value="form">Form (roll) tap</option></select></label>
+      <label data-k="tmill">Thread type<select id="tie"><option value="int">Internal</option><option value="ext">External</option></select></label>
+      <label>Thread depth <small class="u">in</small><input id="tdep" type="number" step="any" min="0" inputmode="decimal"></label>
+    </div>
+  </fieldset>
+  <fieldset data-k="cham"><legend>Chamfer</legend>
+    <div class="row">
+      <label>Included angle<select id="cang"><option value="60">60°</option><option value="82">82° (inch flat-head)</option><option value="90" selected>90°</option><option value="100">100° (aircraft)</option><option value="120">120°</option></select></label>
+      <label>Job<select id="chm"><option value="edge">Chamfer an edge</option><option value="csk">Countersink a hole</option></select></label>
+    </div>
+    <label id="cwl">Chamfer width (leg) <small class="u">in</small><input id="cw" type="number" step="any" min="0" inputmode="decimal" value="0.03"></label>
+    <label id="csl">Countersink Ø <small class="u">in</small><input id="csd" type="number" step="any" min="0" inputmode="decimal" value="0.4"></label>
+  </fieldset>
+  <fieldset data-k="face"><legend>Face milling</legend>
+    <label>Insert lead angle<select id="lead"><option value="90">90° (square shoulder)</option><option value="75">75°</option><option value="45" selected>45°</option><option value="round">Round inserts (1/2" IC)</option></select></label>
+    <div class="row">
+      <label>Width of cut <small class="u">in</small><input id="fae" type="number" step="any" min="0" inputmode="decimal" value="1.5"></label>
+      <label>Depth of cut <small class="u">in</small><input id="fap" type="number" step="any" min="0" inputmode="decimal" value="0.05"></label>
+    </div>
+  </fieldset>
+  <fieldset data-k="flat ball bull drill spot cham ream face tmill"><legend>Feed per tooth (FPT)</legend>
     <label>Your FPT <small class="u">in</small> <small>· optional, from your tool maker's chart</small><input id="fpt" type="number" step="any" min="0" inputmode="decimal"></label>
   </fieldset>
   <fieldset><legend>Machine</legend>
@@ -197,6 +224,10 @@ fz adjusted = fz × RCTF</pre>
 <pre>De = 2·√(ap·(D − ap))          (ap &lt; D/2)
 RPM from De, fz adjusted = fz × D / De</pre>
 <p>A bull nose does the same within its corner radius.</p>
+<h3>Taps</h3>
+<p>Feed is fixed by the thread: feed = RPM × pitch. Speed is low, about a third of drilling speed. Cut taps want 75% thread (tap drill = D − 1.299 × pitch × 0.75); form taps want 65% from a bigger drill (D − 0.68 × pitch × 0.65) and only work in ductile metals.</p>
+<h3>Reamers, chamfers and thread mills</h3>
+<p>Reamers run at half drill speed and 2–3× drill feed, with 0.008–0.024" left on the diameter. Chamfer mills are sped up for the small diameter actually cutting. Thread mills run like a light end mill, but the programmed feed is for the tool centre, scaled by path Ø ÷ thread Ø.</p>
 </div>
 <div>
 <h3>Drilling</h3>
@@ -231,16 +262,29 @@ const M=[
 ['Hardened steel 45–55 HRC','H',0,150,.25,.7,2.2],['Hardened steel 55–65 HRC','H',0,100,.18,.5,2.6],
 ['Gray cast iron','K',80,350,.6,1.6,.9],['Ductile iron','K',65,300,.5,1.4,1.1],
 ['Stainless 303','M',90,300,.5,1.4,1.3],['Stainless 304 / 316','M',60,250,.4,1.2,1.5],['Stainless 17-4 PH','M',50,200,.4,1.1,1.6],
-['Titanium CP grade 2','S',70,200,.45,1.1,1.1],['Titanium Ti-6Al-4V','S',50,150,.4,1,1.3],['Inconel 718 / 625','S',15,80,.25,.7,2.4]];
-const CO={N:1.05,O:1,C:1,P:1.15,K:1.1,M:1.25,S:1.25,H:1}; // cobalt SFM over plain HSS
-const GN={N:'Non-ferrous',O:'Plastics',C:'Composites (Garolite)',P:'Steels',H:'Hardened steels',K:'Cast iron',M:'Stainless',S:'Titanium and superalloys'};
+['Titanium CP grade 2','S',70,200,.45,1.1,1.1],['Titanium Ti-6Al-4V','S',50,150,.4,1,1.3],['Inconel 718 / 625','S',15,80,.25,.7,2.4],
+['Aluminum 6063 / 5052','N',550,1100,1.0,2.8,.28],['Aluminum 2024-T3','N',450,900,.9,2.6,.35],['Magnesium AZ31 / AZ91','N',600,1200,1.0,2.8,.2],['Copper beryllium C172','N',120,350,.5,1.4,1.0],
+['Nylon 6/6','O',400,800,1.2,2.6,.1],['PTFE / Teflon','O',400,800,1.4,3.0,.08],['ABS / PVC','O',400,800,1.2,2.6,.1],
+['Carbon fibre (CFRP)','C',100,500,.5,1.2,.2],
+['Hardwood (oak, maple)','W',800,1500,2.0,3.0,.05],['Softwood (pine, fir)','W',1000,1800,2.4,3.4,.04],['MDF / plywood / particleboard','W',800,1500,2.0,3.0,.05],
+['Free-machining steel 12L14','P',150,500,.7,1.8,1.0],['Stressproof 1144','P',100,400,.6,1.6,1.2],['Alloy steel 8620','P',80,320,.55,1.5,1.3],['Alloy steel 4340 annealed','P',65,280,.45,1.3,1.5],['Tool steel H13 / S7 annealed','P',50,200,.4,1.1,1.6],
+['Stainless 416 (free-machining)','M',110,350,.5,1.4,1.2],['Stainless 410 / 420','M',80,300,.45,1.3,1.3],['Duplex 2205','M',40,180,.35,1,1.7],
+['Monel 400','S',40,150,.35,.9,1.8],['Hastelloy C-276','S',12,70,.22,.6,2.5]];
+// thread: name, major Ø (in), pitch (in), metric?
+const THR=[['#0-80',.06,1/80],['#2-56',.086,1/56],['#4-40',.112,1/40],['#6-32',.138,1/32],['#8-32',.164,1/32],['#10-24',.19,1/24],['#10-32',.19,1/32],
+['1/4-20',.25,1/20],['1/4-28',.25,1/28],['5/16-18',.3125,1/18],['5/16-24',.3125,1/24],['3/8-16',.375,1/16],['3/8-24',.375,1/24],['7/16-14',.4375,1/14],['7/16-20',.4375,1/20],
+['1/2-13',.5,1/13],['1/2-20',.5,1/20],['9/16-12',.5625,1/12],['9/16-18',.5625,1/18],['5/8-11',.625,1/11],['5/8-18',.625,1/18],['3/4-10',.75,1/10],['3/4-16',.75,1/16],['7/8-9',.875,1/9],['7/8-14',.875,1/14],['1-8',1,1/8],['1-12',1,1/12],
+...[[2,.4],[2.5,.45],[3,.5],[4,.7],[5,.8],[6,1],[8,1.25],[8,1],[10,1.5],[10,1.25],[12,1.75],[12,1.25],[14,2],[16,2],[16,1.5],[20,2.5],[24,3]].map(([d,pp])=>[`M${d} × ${pp}`,d/25.4,pp/25.4,1])];
+const CO={N:1.05,O:1,C:1,W:1,P:1.15,K:1.1,M:1.25,S:1.25,H:1}; // cobalt SFM over plain HSS
+const GN={N:'Non-ferrous',O:'Plastics',C:'Composites (Garolite, carbon fibre)',W:'Wood',P:'Steels',H:'Hardened steels',K:'Cast iron',M:'Stainless',S:'Titanium and superalloys'};
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let mm=false,auto=true,last={};
-const LEN=['dia','loc','so','cr','ae','ap','hd','fpt','ndd','sdia'];
+const LEN=['dia','loc','so','cr','ae','ap','hd','fpt','ndd','sdia','tdep','cw','csd','fae','fap'];
 $('mat').innerHTML=Object.keys(GN).map(g=>`<optgroup label="${GN[g]}">`+M.map((m,i)=>m[1]==g?`<option value="${i}">${m[0]}</option>`:'').join('')+'</optgroup>').join('');
 $('mat').value='0';
+$('thr').innerHTML=`<optgroup label="Inch (UNC / UNF)">`+THR.map((t,i)=>t[3]?'':`<option value="${i}">${t[0]}</option>`).join('')+'</optgroup><optgroup label="Metric">'+THR.map((t,i)=>t[3]?`<option value="${i}">${t[0]}</option>`:'').join('')+'</optgroup>';$('thr').value='7';
 const num=id=>{const v=parseFloat($(id).value);return isFinite(v)?v:0};
 const len=id=>num(id)/(mm?25.4:1); // read a length in inches
 const setLen=(id,inch)=>{$(id).value=+(mm?inch*25.4:inch).toFixed(id=='fpt'?(mm?3:5):(mm?2:4))};
@@ -256,22 +300,23 @@ function defaults(){
 }
 
 function calc(){
-  const tt=$('type').value,spot=tt.startsWith('spot'),drill=tt.startsWith('drill')||spot,t=spot?'spot':drill?'drill':tt,m=M[+$('mat').value],g=m[1];
-  const tmv=drill?tt.split('-')[1]:$('tm').value,co=tmv=='co';
+  const tt=$('type').value,[kind,suf]=tt.split('-'),spot=kind=='spot',em=['flat','ball','bull'].includes(kind),drill=kind=='drill'||spot,t=kind,m=M[+$('mat').value],g=m[1];
+  const tmv=suf||(em?$('tm').value:'carb'),co=tmv=='co';
   const D=len('dia'),z=Math.max(1,Math.round(num('z'))),hss=tmv!='carb',coat=$('coat').value,rig=+$('rig').value;
   const W=[],T=[];
-  document.querySelectorAll('.em').forEach(e=>e.classList.toggle('hidden',drill));
-  document.querySelector('.dr').classList.toggle('hidden',!drill||spot);
-  document.querySelector('.sp').classList.toggle('hidden',!spot);
-  document.querySelector('.bullonly').classList.toggle('hidden',t!='bull');
+  document.querySelectorAll('[data-k]').forEach(e=>e.classList.toggle('hidden',!e.dataset.k.split(' ').includes(kind)));
+  $('cwl').classList.toggle('hidden',$('chm').value!='edge');$('csl').classList.toggle('hidden',$('chm').value=='edge');
   if(!(D>0)){$('oRpm').textContent='–';$('oFeed').textContent='–';$('kv').innerHTML='';$('warn').innerHTML='<li>Enter a tool diameter.</li>';$('gc').innerHTML='';return}
-  const nf=g=='N'||g=='O'||g=='C';
+  const nf=g=='N'||g=='O'||g=='C'||g=='W';
+  if(g=='W')T.push('Wood wants a big chip: too light a feed burns the edge and dulls the tool. Up-cut clears chips, down-cut leaves a clean top face, compression does both on sheet.');
+  if(m[0].startsWith('Magnesium'))W.push('Magnesium chips burn. Keep chips thick, never let fine chips pile up, use oil or dry (no water-based coolant), and keep a Class D extinguisher by the machine.');
+  if(m[0].startsWith('Copper beryllium'))W.push('Beryllium copper dust and fumes are toxic: use flood coolant and capture chips; never dry-grind or sand it.');
   if(g=='C'){
-    const glass=m[0].includes('glass');
-    if(hss&&glass)W.push('Glass-epoxy Garolite is very abrasive. HSS and cobalt dull within a few feet of cut; use carbide, ideally diamond-coated or DLC.');
+    const glass=/glass|carbon/.test(m[0]);
+    if(hss&&glass)W.push('Glass and carbon-fibre composites are very abrasive. HSS and cobalt dull within a few feet of cut; use carbide, ideally diamond-coated or DLC.');
     else if(hss)T.push('HSS cuts phenolic Garolite fine for short runs; carbide holds its edge much longer.');
     else if(coat!='dlc')T.push('Glass and phenolic laminates wear edges by abrasion. A diamond (CVD) or DLC-coated carbide tool lasts several times longer.');
-    T.push('Garolite dust is fine glass and resin: use dust extraction or flood coolant and wear a respirator. Don\'t blow it around with air.');
+    T.push('Composite dust is fine glass or carbon and resin: use dust extraction or flood coolant and wear a respirator. Don\'t blow it around with air.');
     T.push(drill?'Back the part with scrap where the drill exits, and ease the feed for the last 1–2 mm, to stop the layers delaminating.':'Use climb milling and a sharp tool to keep the edge from fraying; compression or down-cut tools leave cleaner top faces on sheet.');
   }
   let sfm=hss?m[2]*(co?CO[g]:1):m[3];
@@ -286,7 +331,9 @@ function calc(){
   sfm*=rf.s;
   const scale=p=>p/100*.5*Math.pow(D/.5,.82); // chip load / feed per rev scaled with diameter
   let rpm,feed,fz,De=D,ct=1,info=[],mrr,ae=0,ap=0,o={};
-  if(!drill){
+  const cap=r=>{const mx=num('mrpm');o.rpmIdeal=r;if(mx>0&&r>mx){T.push(`Spindle limited to ${f(mx,0)} RPM (ideal ${f(r,0)}).`);return mx}return r};
+  const scaleAt=(p,d)=>p/100*.5*Math.pow(d/.5,.82);
+  if(em){
     const op=$('op').value,loc=len('loc'),so=len('so'),cr=Math.min(len('cr'),D/2);
     ae=Math.min(len('ae'),D);ap=len('ap');
     const om={slot:{s:.85,f:.85},prof:{s:1,f:1},hem:{s:1.25,f:1},fin:{s:1.15,f:.8}}[op];
@@ -319,9 +366,108 @@ function calc(){
     if(op=='hem'&&ap<D)T.push('HEM works best with deep axial depth (1.5–3×D, up to the flute length) and a light width.');
     if(t=='ball'&&ap<D/2)info.push(['Effective diameter',De,'len']);
     if(t=='bull'&&ap<cr&&cr>0)info.push(['Effective diameter',De,'len']);
-    const ramp={N:3,O:5,C:3,P:2,K:2,M:1,S:1,H:.5}[g];
+    const ramp={N:3,O:5,C:3,W:5,P:2,K:2,M:1,S:1,H:.5}[g];
     o.ramp=ramp;o.plunge=feed*.3;
     T.push(`Ramp in at ${ramp}° or helix at 1.3–1.8×D bore; straight plunge only with a center-cutting tool at about ${fmtFeed(feed*.3)}.`);
+  } else if(kind=='tap'){
+    const th=THR[+$('thr').value],Dm=th[1],P=th[2],form=$('tapk').value=='form',tdep=len('tdep')||Dm*1.5,k=form?.68:1.299;
+    o.D=Dm;De=Dm;
+    const capG={N:90,O:60,C:40,W:60,P:50,K:40,M:25,S:15,H:8}[g];
+    let ts=Math.min(sfm*.31,capG*(hss?(co?CO[g]:1):2.5));
+    if(form){ts*=1.5;if(g=='C'||g=='K'||g=='W'||/Acrylic|Garolite/.test(m[0]))W.push('Form taps need a ductile material that flows. In brittle or fibrous material like this use a cut tap.')}
+    rpm=cap(3.8197*ts/Dm);feed=rpm*P;fz=P;mrr=0;
+    const pct=form?65:75,target=Dm-k*P*pct/100;
+    const pool=th[3]?[...Array(241)].map((_,i)=>[(1+i*.1).toFixed(1)+' mm',(1+i*.1)/25.4]):[...DR.frac,...DR.num,...DR.let];
+    const td=pool.reduce((b,d)=>Math.abs(d[1]-target)<Math.abs(b[1]-target)?d:b);
+    const apct=(Dm-td[1])/(k*P)*100,ddep=tdep+(form?2:3)*P+.3*td[1];
+    const Nm=(P*25.4)**2*Dm*25.4*m[6]*2730/8000*(form?1.6:1);
+    o.torque=Nm/1.3558;o.hp=o.torque*rpm/5252/.8;
+    o.ratio=tdep/Dm;o.hd=tdep;o.q=0;o.thread=true;o.time=2*tdep/feed*60;
+    const pitch=th[3]?f(P*25.4,2)+' mm pitch':f(1/P,0)+' TPI';
+    o.cells=tq=>[['Pitch',pitch],['Tap drill',`${td[0]} (${fmtLen(td[1])})`],['Thread engagement',f(apct,0)+'%'],['Feed per rev',fmtLen(P,true)],['Blind-hole drill depth',fmtLen(ddep)],['Tapping torque',mm?f(tq*1.3558,1)+' N·m':f(tq,1)+' lb·ft'],['Time per hole',f(o.time,1)+' s']];
+    T.push(form?'Form taps make no chips: drill bigger (65% thread is plenty), use plenty of lubricant, and expect higher torque.':'Spiral-point (gun) taps push chips ahead for through holes; spiral-flute taps pull chips out of blind holes.');
+    T.push(`Rigid tapping: feed = RPM × pitch exactly. On a floating or tension holder, program 95–98% of that.`);
+    if(apct>80)T.push('Over 75–80% thread adds tap torque and breakage risk for almost no extra strength.');
+    const zz=mm?-tdep*25.4:-tdep;
+    o.gct='Tap cycle (rigid)';o.gc=`S${Math.round(rpm)} M03\nG84 X0 Y0 Z${zz.toFixed(mm?2:4)} R${mm?'2.5':'0.1'} F${(mm?feed*25.4:feed).toFixed(mm?1:3)}\n(F = ${mm?f(P*25.4,2)+' mm':f(P,4)+' in'} pitch × RPM; or G95 F${mm?f(P*25.4,2):f(P,4)})`;
+  } else if(kind=='cham'){
+    const ang=+$('cang').value,tn=Math.tan(ang/2*Math.PI/180),edge=$('chm').value=='edge';
+    if(edge){
+      const cw=len('cw')||.03,t0=.01,dep=cw/tn+t0;
+      De=2*(cw+t0*tn);
+      if(De>D*.9){W.push(`A ${fmtLen(cw)} chamfer needs a cutting Ø of ${fmtLen(De)}; that's too close to the tool's full ${fmtLen(D)}. Use a bigger chamfer mill.`);De=Math.min(De,D)}
+      const fzAuto=scaleAt(m[4],Math.max(De,D*.5))*.7*rf.f*(hss?(co?.8:.75):1),user=len('fpt');
+      $('fpt').placeholder='Auto: '+fmtLen(fzAuto,true);
+      fz=user>0?user:fzAuto;
+      rpm=cap(3.8197*sfm/De);feed=rpm*z*fz;mrr=cw*(cw/tn)/2*feed;
+      o.cone=1;o.ang=ang;o.sd=De;o.dep=dep;o.lbl='cutting Ø';
+      o.cells=tq=>[['Feed per tooth (FPT)',fmtLen(fz,true)],['Z depth of tool tip',fmtLen(dep)],['Cutting Ø (speed based on)',fmtLen(De)],['Metal removal',mm?f(mrr*16.387,2)+' cm³/min':f(mrr,3)+' in³/min'],['Torque',mm?f(tq*1.3558,2)+' N·m':f(tq,2)+' lb·ft']];
+      T.push(`Put the tip ${fmtLen(t0)} below the chamfer so the point (zero surface speed) isn't cutting. Speed is set for the ${fmtLen(De)} diameter that actually cuts, not the tool's full size.`);
+    } else {
+      let cs=len('csd')||D*.8;if(cs>D){W.push('Countersink Ø is bigger than the tool.');cs=D}
+      sfm*=.5;
+      const frAuto=scaleAt(m[5],cs)*.4*rf.f*(hss?.8:1),user=len('fpt');
+      $('fpt').placeholder='Auto: '+fmtLen(frAuto/z,true);
+      const fr=user>0?user*z:frAuto,dep=cs/2/tn;
+      rpm=cap(3.8197*sfm/cs);De=cs;feed=rpm*fr;fz=fr/z;mrr=Math.PI*cs*cs/12*feed;o.fr=fr;o.time=dep/feed*60+.25;
+      o.cone=1;o.ang=ang;o.sd=cs;o.dep=dep;o.lbl='countersink Ø';
+      o.cells=tq=>[['Feed per tooth (FPT)',fmtLen(fz,true)],['Feed per rev',fmtLen(fr,true)],['Depth (sharp point)',fmtLen(dep)],['Torque',mm?f(tq*1.3558,2)+' N·m':f(tq,2)+' lb·ft'],['Time per hole',f(o.time,1)+' s']];
+      T.push('Countersinks chatter if run fast: half drill speed, a firm feed and a short dwell. Single- or zero-flute countersinks chatter least.');
+      T.push('Match the screw: 82° for inch flat-heads, 90° for metric, 100° for aircraft. Countersink Ø = head Ø + about 0.010" to sit just below flush.');
+      const zz=mm?-dep*25.4:-dep;
+      o.gct='Countersink cycle';o.gc=`S${Math.round(rpm)} M03\nG82 X0 Y0 Z${zz.toFixed(mm?3:4)} R${mm?'2.5':'0.1'} P200 F${(mm?feed*25.4:feed).toFixed(mm?0:2)}\n(depth from the sharp point; subtract for a pilot or flat tip)`;
+    }
+  } else if(kind=='ream'){
+    const hd=len('hd'),cool=$('cool').value;
+    sfm*=hss?.5:.6;if(cool=='tsc')sfm*=1.1;
+    const frAuto=scale(m[5])*rf.f*(hss?.8:1)*2.5,user=len('fpt');
+    $('fpt').placeholder='Auto: '+fmtLen(frAuto/z,true);
+    const fr=user>0?user*z:frAuto;
+    rpm=cap(3.8197*sfm/D);feed=rpm*fr;fz=fr/z;o.fr=fr;
+    const stock=(D<=.25?.008:D<=.5?.012:D<=1?.016:.024)*(hss?1:.8);
+    const cands=[...DR.frac,...DR.num,...DR.let,...DR.met].filter(d=>d[1]<D-stock*.5&&d[1]>D-stock*1.8);
+    const pd=cands.length?cands.reduce((b,d)=>Math.abs(d[1]-(D-stock))<Math.abs(b[1]-(D-stock))?d:b):['—',D-stock];
+    mrr=Math.PI/4*(D*D-pd[1]*pd[1])*feed;
+    o.ratio=hd/D;o.hd=hd;o.q=0;o.time=hd/feed*60*2;
+    o.cells=tq=>[['Feed per tooth (FPT)',fmtLen(fz,true)],['Feed per rev',fmtLen(fr,true)],['Pre-drill',`${pd[0]} (${fmtLen(pd[1])})`],['Stock left on Ø',fmtLen(D-pd[1],true)],['Torque',mm?f(tq*1.3558,1)+' N·m':f(tq,1)+' lb·ft'],['Time per hole',f(o.time,1)+' s']];
+    T.push(`Leave about ${fmtLen(stock,true)} on the diameter. Too little and the reamer rubs and cuts undersize; too much and it tears and goes oversize.`);
+    T.push('A reamer follows the drilled hole: it fixes size and finish, not position. Spot, drill (or bore) for location first. Feed in and out (G85) and never dwell.');
+    const zz=mm?-hd*25.4:-hd;
+    o.gct='Ream cycle';o.gc=`S${Math.round(rpm)} M03\nG85 X0 Y0 Z${zz.toFixed(mm?2:4)} R${mm?'2.5':'0.1'} F${(mm?feed*25.4:feed).toFixed(mm?0:2)}`;
+  } else if(kind=='face'){
+    const lead=$('lead').value,fae=Math.min(len('fae')||D*.75,D),fap=len('fap')||.05;ae=fae;ap=fap;
+    sfm*=1.1;
+    const fzAuto=m[4]/100*rf.f,user=len('fpt');
+    $('fpt').placeholder='Auto: '+fmtLen(fzAuto,true);
+    let lf=lead=='90'?1:lead=='75'?1/Math.sin(75*Math.PI/180):lead=='45'?Math.SQRT2:(fap<.25?1/Math.sqrt(1-((.25-fap)/.25)**2):1);
+    lf=Math.min(lf,3);
+    if(fae<D/2)ct=1/Math.sqrt(1-(1-2*fae/D)**2);
+    fz=(user>0?user:fzAuto)*lf*Math.min(ct,3);
+    rpm=cap(3.8197*sfm/D);feed=rpm*z*fz;mrr=fae*fap*feed;
+    const inCut=z*(fae>=D?.5:Math.asin(Math.min(1,fae/D))/Math.PI);
+    if(fae>=D*.95)W.push('Full-width face cut: the inserts slam in and rub on the way out. Use 65–80% of the cutter Ø and offset it so about two-thirds sits over the part.');
+    if(inCut<1)W.push(`Only ${f(inCut,1)} inserts in the cut at once; expect chatter. Use a cutter with more inserts or a wider cut.`);
+    if(lead=='round'&&fap>.25)W.push('Depth is more than the round insert radius.');
+    if(lead=='90'&&fap>.2)T.push('Square-shoulder cutters push hard sideways at deep cuts; 45° cutters handle heavy face cuts more smoothly.');
+    o.cells=tq=>[['Programmed FPT',fmtLen(fz,true)],['Lead-angle factor','× '+f(lf,2)],['Inserts in cut',f(inCut,1)],['Metal removal',mm?f(mrr*16.387,1)+' cm³/min':f(mrr,2)+' in³/min'],['Torque',mm?f(tq*1.3558,1)+' N·m':f(tq,1)+' lb·ft']];
+    T.push('Roll into the cut on an arc instead of entering straight, and keep the cutter engaged across the part rather than stepping off and back on.');
+  } else if(kind=='tmill'){
+    const th=THR[+$('thr').value],Dm=th[1],P=th[2],ext=$('tie').value=='ext',tl=len('tdep')||Dm*1.5,minor=Dm-1.0825*P;
+    if(!ext&&D>minor*.75)W.push(`Tool Ø ${fmtLen(D)} is too big for the ${fmtLen(minor)} minor Ø. Use at most about ${fmtLen(minor*.7)} so it can spiral in.`);
+    sfm*=.8;
+    const fzAuto=scale(m[4])*.5*rf.f,user=len('fpt');
+    $('fpt').placeholder='Auto: '+fmtLen(fzAuto,true);
+    fz=user>0?user:fzAuto;
+    rpm=cap(3.8197*sfm/D);const fe=rpm*z*fz,pathD=ext?Dm+D:Dm-D;feed=fe*pathD/Dm;
+    mrr=.54*P*P*.5*fe;
+    const passes=(P>1/16?2:1)+((g=='M'||g=='S'||g=='H')&&P>1/24?1:0);
+    o.time=Math.PI*pathD/feed*60*1.3*passes;
+    o.cells=tq=>[['Feed per tooth (FPT)',fmtLen(fz,true)],['Feed at cutting edge',fmtFeed(fe)],['Tool-centre path Ø',fmtLen(pathD)],['Pitch',th[3]?f(P*25.4,2)+' mm':f(1/P,0)+' TPI'],['Radial passes',String(passes)],['Time per thread',f(o.time,1)+' s']];
+    T.push(`The big feed number is for the tool centre. On ${ext?'external':'internal'} threads the cutting edge travels ${ext?'slower':'faster'} than the centre, so the feed is scaled by path Ø / thread Ø (${f(pathD/Dm,2)}).`);
+    T.push(ext?'External right-hand climb milling: start at the top and spiral down with G02.':'Internal right-hand climb milling: start at the bottom and spiral up with G03.');
+    const r=pathD/2,zp=(ext?-1:1)*P;
+    o.tm={Dm,D,ext,pathD};
+    o.gct='Thread helix (one 360° turn, incremental)';o.gc=`S${Math.round(rpm)} M03\n(start at X+${(mm?r*25.4:r).toFixed(mm?3:4)} from centre, ${ext?'top':'bottom'} of thread, with an arc-in)\nG91 ${ext?'G02':'G03'} X0 Y0 Z${(mm?zp*25.4:zp).toFixed(mm?3:4)} I${(mm?-r*25.4:-r).toFixed(mm?3:4)} J0 F${(mm?feed*25.4:feed).toFixed(mm?0:2)}\nG90`;
   } else if(spot){
     const ang=+$('sang').value,th=Math.tan(ang/2*Math.PI/180),nd=len('ndd');
     let sd=len('sdia');
@@ -374,17 +520,18 @@ function calc(){
     o.gc=`S${Math.round(rpm)} M03\n${cyc} X0 Y0 Z${zz.toFixed(mm?2:4)} R${mm?'2.5':'0.1'}${q?' Q'+(mm?q*25.4:q).toFixed(mm?2:4):''} F${(mm?feed*25.4:feed).toFixed(mm?0:2)}`;
     o.ratio=ratio;o.q=q;o.hd=hd;
   }
-  const hp=mrr*m[6]/.8; // motor hp at 80% spindle efficiency
+  const hp=o.hp??mrr*m[6]/.8; // motor hp at 80% spindle efficiency
   const mhp=num('mhp')*(mm?1/.7457:1);
   if(num('mfeed')>0&&feed>num('mfeed')/(mm?25.4:1)){const mf=num('mfeed')/(mm?25.4:1);W.push(`Feed exceeds the machine's ${fmtFeed(mf)} limit. Run at the limit and lower RPM to keep the chip load (about ${f(rpm*mf/feed,0)} RPM).`)}
   if(mhp>0&&hp>mhp)W.push(`Cut needs about ${fmtP(hp)}, more than the spindle's ${fmtP(mhp)}. Reduce depth or width of cut.`);
-  const torque=hp*5252/rpm;
+  const torque=o.torque??hp*5252/rpm;
   // render
   $('oRpm').innerHTML=f(rpm,0)+'<small>RPM</small>';
   $('oFeed').innerHTML=f(mm?feed*25.4:feed,mm?0:1)+`<small>${mm?'mm/min':'in/min'}</small>`;
   const sfmA=rpm*De/3.8197;
   const cells=[
     ['Surface speed',mm?f(sfmA*.3048,0)+' m/min':f(sfmA,0)+' SFM'],
+    ...(o.cells?o.cells(torque):[
     ['Feed per tooth (FPT)',fmtLen(fz,true)],
     drill?['Feed per rev',fmtLen(o.fr,true)]:['FPT before thinning',fmtLen(o.fzBase,true)],
     spot?['Spot depth',fmtLen(o.dep)]:drill?['Peck',o.peck]:['Chip thinning',ct>1?'× '+f(ct,2):'None (ae ≥ ½D)'],
@@ -393,13 +540,13 @@ function calc(){
     ['Metal removal',mm?f(mrr*16.387,1)+' cm³/min':f(mrr,2)+' in³/min'],
     ['Torque',mm?f(torque*1.3558,1)+' N·m':f(torque,1)+' lb·ft'],
     drill?[spot?'Time per spot':'Time per hole',f(o.time,1)+' s']:['Plunge feed',fmtFeed(o.plunge)],
-  ];
+  ])];
   const pct=mhp>0?Math.min(100,hp/mhp*100):0;
   $('kv').innerHTML=cells.map(c=>`<div><b>${esc(c[1])}</b><span>${c[0]}</span></div>`).join('')+
     `<div><b>${fmtP(hp)}</b><span>Spindle power${mhp>0?' · '+f(hp/mhp*100,0)+'% of machine':''}</span><div class="meter"><i class="${pct>85?'hot':''}" style="width:${pct}%"></i></div></div>`;
   $('warn').innerHTML=W.map(w=>`<li>${esc(w)}</li>`).join('')+T.map(w=>`<li class="tip">${esc(w)}</li>`).join('');
-  $('gc').innerHTML=drill?`<div class="cap" style="margin-top:14px">${spot?'Spot':'Drill'} cycle</div><pre>${esc(o.gc)}</pre>`:'';
-  last={t,D,De,ae,ap,cr:len('cr'),drill,o,rpm,feed,fz,sfm:sfmA,mat:m[0],z,hp};
+  $('gc').innerHTML=o.gc?`<div class="cap" style="margin-top:14px">${o.gct||(spot?'Spot':'Drill')+' cycle'}</div><pre>${esc(o.gc)}</pre>`:'';
+  last={t:kind=='face'?'flat':t,kind,slot:em&&$('op').value=='slot',D:o.D??D,De,ae,ap,cr:len('cr'),drill:drill||kind=='ream'||kind=='tap',o,rpm,feed,fz,sfm:sfmA,mat:m[0],z,hp};
   draw();
   saveState();
   if(typeof chart=='function')chart();
@@ -417,7 +564,14 @@ function draw(){
   const br=cs.getPropertyValue('--br'),st=cs.getPropertyValue('--stock'),mu=cs.getPropertyValue('--mut'),pan=cs.getPropertyValue('--pan');
   const narrow=W<520;let s='';
   const lbl=(x,y,t,a='middle',c=mu)=>`<text x="${x}" y="${y}" text-anchor="${a}" font-size="13" fill="${c}">${esc(t)}</text>`;
-  if(L.t=='spot'){
+  if(L.kind=='tmill'){
+    const T2=L.o.tm,cx=W/2,cy=H/2+8,Rh=Math.min(W,H)*.3/(T2.ext?1.6:1),rt=T2.D/T2.Dm*Rh,rp=T2.pathD/T2.Dm*Rh;
+    s+=T2.ext?`<rect x="0" y="0" width="${W}" height="${H}" fill="${pan}"/><circle cx="${cx}" cy="${cy}" r="${Rh}" fill="${st}"/>`:`<rect x="0" y="0" width="${W}" height="${H}" fill="${st}"/><circle cx="${cx}" cy="${cy}" r="${Rh}" fill="${pan}"/>`;
+    s+=`<circle cx="${cx}" cy="${cy}" r="${Rh}" fill="none" stroke="${br}" stroke-width="3" stroke-dasharray="7 5"/>`;
+    s+=`<circle cx="${cx}" cy="${cy}" r="${rp}" fill="none" stroke="${ink}" stroke-dasharray="3 4"/>`;
+    s+=`<circle cx="${cx+rp}" cy="${cy}" r="${rt}" fill="${ink}" opacity=".85"/>`;
+    s+=lbl(cx,22,(T2.ext?'External':'Internal')+' thread Ø '+fmtLen(T2.Dm),'middle',ink)+lbl(cx,Math.min(H-8,cy+Math.max(Rh,rp+rt)+22),'tool path Ø '+fmtLen(T2.pathD),'middle',ink);
+  } else if(L.t=='spot'||L.o.cone){
     const cx=W/2,top=Math.max(90,H*.45),Rpx=Math.min(W*.14,70),th=Math.tan(L.o.ang/2*Math.PI/180);
     const sr=L.o.sd/L.D*Rpx,dp=sr/th,tipY=top+dp,shY=tipY-Rpx/th;
     s+=`<rect x="0" y="${top}" width="${W}" height="${H-top}" fill="${st}"/>`;
@@ -425,12 +579,13 @@ function draw(){
     s+=`<path d="M${cx-Rpx} 26 V${shY} L${cx} ${tipY} L${cx+Rpx} ${shY} V26Z" fill="${ink}" opacity=".85"/>`;
     s+=`<line x1="${cx-sr}" x2="${cx+sr}" y1="${top+14}" y2="${top+14}" stroke="${br}" stroke-width="2"/>`;
     s+=`<line x1="${cx+Rpx+14}" x2="${cx+Rpx+14}" y1="${top}" y2="${tipY}" stroke="${br}" stroke-width="2"/>`+lbl(cx+Rpx+20,(top+tipY)/2+4,'depth '+fmtLen(L.o.dep),'start',br);
-    s+=lbl(cx,Math.min(H-8,tipY+24),'spot Ø '+fmtLen(L.o.sd)+' · '+L.o.ang+'°','middle',ink);
+    s+=lbl(cx,Math.min(H-8,tipY+24),(L.o.lbl||'spot Ø')+' '+fmtLen(L.o.sd)+' · '+L.o.ang+'°','middle',ink);
     s+=lbl(cx,18,'Ø '+fmtLen(L.D),'middle',ink);
   } else if(L.drill){
     const cx=W/2,top=58,Rpx=Math.min(W*.12,60),depth=Math.min(H-90,Math.max(30,L.o.ratio*2*Rpx));
     s+=`<rect x="0" y="${top}" width="${W}" height="${H-top}" fill="${st}"/>`;
     s+=`<rect x="${cx-Rpx}" y="${top}" width="${2*Rpx}" height="${depth}" fill="${pan}"/>`;
+    if(L.o.thread)for(let y=top+4;y<top+depth-4;y+=8)s+=`<path d="M${cx-Rpx} ${y} l-6 4 l6 4 M${cx+Rpx} ${y} l6 4 l-6 4" fill="none" stroke="${br}" stroke-width="1.5"/>`;
     const tip=Rpx*Math.tan(31*Math.PI/180);
     s+=`<path d="M${cx-Rpx} ${top+depth-tip-2} L${cx} ${top+depth} L${cx+Rpx} ${top+depth-tip-2} L${cx+Rpx} ${top-26} L${cx-Rpx} ${top-26}Z" fill="${ink}" opacity=".85"/>`;
     for(let y=top-26;y<top+depth-tip;y+=Rpx*.9)s+=`<path d="M${cx-Rpx} ${y} L${cx+Rpx} ${y+Rpx*.6}" stroke="${pan}" stroke-width="2" opacity=".5"/>`;
@@ -441,7 +596,7 @@ function draw(){
   } else {
     // top view (left) and side view (right)
     const half=narrow?W:W/2,R=Math.min(half*.22,H*.24),cx=half*.42,cy=H*.5;
-    const slot=$('op').value=='slot',ae=slot?L.D:L.ae,aePx=ae/L.D*2*R;
+    const slot=L.slot,ae=slot?L.D:L.ae,aePx=ae/L.D*2*R;
     const edge=cx+R-aePx;
     s+=`<rect x="${slot?0:edge}" y="0" width="${slot?half:half-edge}" height="${H}" fill="${st}"/>`;
     if(slot)s+=`<rect x="${cx-R}" y="${cy}" width="${2*R}" height="${H-cy}" fill="${pan}"/>`;
@@ -496,18 +651,18 @@ function table(){
 }
 
 // --- state & tool library ---
-const FIELDS=['type','dia','z','tm','coat','loc','so','cr','mat','op','ae','ap','hd','cool','rig','mrpm','mhp','mfeed','fpt','sang','ndd','sdia'];
+const FIELDS=['type','dia','z','tm','coat','loc','so','cr','mat','op','ae','ap','hd','cool','rig','mrpm','mhp','mfeed','fpt','sang','ndd','sdia','thr','tapk','tie','tdep','cang','chm','cw','csd','lead','fae','fap'];
 function saveState(){store.set('fs-state',{mm,auto,v:Object.fromEntries(FIELDS.map(k=>[k,$(k).value]))})}
 function tools(){return store.get('fs-tools',[])}
 function listTools(){$('saved').innerHTML='<option value="">Choose a saved tool</option>'+tools().map((t,i)=>`<option value="${i}">${esc(t.name)}</option>`).join('')}
 $('save').onclick=()=>{
   const name=$('tname').value.trim()||`${$('type').selectedOptions[0].text} ${fmtLen(len('dia'))}`;
-  const t={name,sang:$('sang').value,type:$('type').value,z:$('z').value,tm:$('tm').value,coat:$('coat').value,dia:len('dia'),loc:len('loc'),so:len('so'),cr:len('cr')};
+  const t={name,sang:$('sang').value,thr:$('thr').value,tapk:$('tapk').value,tie:$('tie').value,cang:$('cang').value,chm:$('chm').value,lead:$('lead').value,type:$('type').value,z:$('z').value,tm:$('tm').value,coat:$('coat').value,dia:len('dia'),loc:len('loc'),so:len('so'),cr:len('cr')};
   const all=tools().filter(x=>x.name!==name);all.push(t);all.sort((a,b)=>a.name.localeCompare(b.name));store.set('fs-tools',all);listTools();
   $('saved').value=String(all.findIndex(x=>x.name===name));$('tname').value='';
 };
 $('saved').onchange=()=>{const t=tools()[+$('saved').value];if(!t)return;if(t.type=='drill')t.type='drill-'+(t.tm=='carb'?'carb':'hss');
-  ['type','z','tm','coat'].forEach(k=>$(k).value=t[k]);if(t.sang)$('sang').value=t.sang;['dia','loc','so','cr'].forEach(k=>setLen(k,t[k]));
+  ['type','z','tm','coat'].forEach(k=>$(k).value=t[k]);['sang','thr','tapk','tie','cang','chm','lead'].forEach(k=>{if(t[k])$(k).value=t[k]});['dia','loc','so','cr'].forEach(k=>setLen(k,t[k]));
   auto=true;defaults();calc()};
 $('del').onclick=()=>{const i=$('saved').value;if(i==='')return;const all=tools();all.splice(+i,1);store.set('fs-tools',all);listTools()};
 $('copy').onclick=async()=>{
@@ -523,9 +678,20 @@ $('f').addEventListener('input',e=>{
   if(id=='ae'||id=='ap')auto=false;
   if(id=='saved'||id=='tname'||id=='dsz')return;
   if(auto&&['type','dia','op','mat','loc','rig'].includes(id))defaults();
-  if(id=='type'&&/^(drill|spot)/.test($('type').value))$('z').value=2;
+  if(id=='type')typeDefaults();
+  if(id=='thr'){const th=THR[+$('thr').value];setLen('tdep',th[1]*1.5);if($('type').value.startsWith('tap'))setLen('dia',th[1]);if($('type').value=='tmill')typeDefaults()}
   calc();
 });
+function typeDefaults(){
+  const [k,sf]=$('type').value.split('-'),th=THR[+$('thr').value];
+  if(k=='drill'||k=='spot')$('z').value=2;
+  if(k=='tap')setLen('dia',th[1]);
+  if((k=='tap'||k=='tmill')&&!$('tdep').value)setLen('tdep',th[1]*1.5);
+  if(k=='tmill'){setLen('dia',Math.max(1/16,Math.floor((th[1]-1.0825*th[2])*.65*32)/32));$('z').value=3}
+  if(k=='face'){setLen('dia',2);$('z').value=5;setLen('fae',1.5);setLen('fap',.05)}
+  if(k=='ream')$('z').value=6;
+  if(k=='cham'){setLen('dia',.5);$('z').value=sf=='carb'?4:3}
+}
 $('auto').onclick=()=>{auto=true;defaults();calc()};
 
 // --- standard HSS drill sizes ---

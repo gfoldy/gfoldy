@@ -115,7 +115,7 @@ a{color:var(--br)}
   <fieldset data-k="flat ball bull"><legend>How you're cutting</legend>
     <label>Operation<select id="op">
       <option value="slot">Slotting (full width)</option><option value="prof" selected>Profile / side milling</option>
-      <option value="hem">HEM / adaptive / trochoidal</option><option value="fin">Finishing pass</option></select></label>
+      <option value="dyn">Mastercam Dynamic Mill (full flute)</option><option value="hem">HEM / adaptive (generic)</option><option value="fin">Finishing pass</option></select></label>
     <div class="row">
       <label>Width of cut, ae <small class="u">in</small><input id="ae" type="number" step="any" min="0"></label>
       <label>Depth of cut, ap <small class="u">in</small><input id="ap" type="number" step="any" min="0"></label>
@@ -218,7 +218,7 @@ MRR  = ae × ap × feed             Power ≈ MRR × unit power</pre>
 <p>When the width of cut (ae) is under half the diameter, the actual chip is thinner than the programmed feed per tooth. To keep the real chip at the target thickness the feed goes up:</p>
 <pre>RCTF = 1 / √(1 − (1 − 2·ae/D)²)
 fz adjusted = fz × RCTF</pre>
-<p>This is what makes HEM/adaptive toolpaths work: light width (5–15% D), deep axial depth (up to the full flute), higher speed and a raised feed, with heat carried off in the chip.</p>
+<p>This is what makes HEM/adaptive toolpaths (Mastercam Dynamic Mill, Fusion Adaptive, SolidCAM iMachining) work: light width (5–15% D), deep axial depth (up to the full flute), higher speed and a raised feed, with heat carried off in the chip.</p>
 <h3>Ball and bull nose</h3>
 <p>At shallow depth a ball nose cuts on a smaller circle. The effective diameter sets RPM, and the chip thins axially the same way:</p>
 <pre>De = 2·√(ap·(D − ap))          (ap &lt; D/2)
@@ -281,6 +281,8 @@ const $=id=>document.getElementById(id);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let mm=false,auto=true,last={};
+// Dynamic Mill: stepover (fraction of D) and speed boost by material group
+const DSO={N:.15,O:.15,C:.1,W:.2,P:.1,K:.12,M:.08,S:.07,H:.05},DSP={N:1.2,O:1.1,C:1,W:1,P:1.4,K:1.3,M:1.3,S:1.25,H:1.2};
 const LEN=['dia','loc','so','cr','ae','ap','hd','fpt','ndd','sdia','tdep','cw','csd','fae','fap'];
 $('mat').innerHTML=Object.keys(GN).map(g=>`<optgroup label="${GN[g]}">`+M.map((m,i)=>m[1]==g?`<option value="${i}">${m[0]}</option>`:'').join('')+'</optgroup>').join('');
 $('mat').value='0';
@@ -292,10 +294,10 @@ const f=(v,d)=>v.toLocaleString(undefined,{maximumFractionDigits:d,minimumFracti
 
 function defaults(){
   const D=len('dia'),op=$('op').value,g=M[+$('mat').value][1],loc=len('loc')||D*2.5;
-  const r={slot:[1,(g=='N'||g=='O')?.75:.5],prof:[.3,1],hem:[.1,Math.min(2.5,loc/D*.9)],fin:[.03,1]}[op];
+  const r={slot:[1,(g=='N'||g=='O')?.75:.5],prof:[.3,1],hem:[.1,Math.min(2.5,loc/D*.9)],fin:[.03,1],dyn:[DSO[g]*(loc/D>3?.8:1),loc/D]}[op];
   let ae=r[0]*D,ap=Math.min(r[1]*D,loc);
-  if(g=='H'||g=='S'){ap*=op=='hem'?1:.7}
-  if(+$('rig').value>1){ap*=+$('rig').value==2?.75:.5}
+  if(g=='H'||g=='S'){ap*=op=='hem'||op=='dyn'?1:.7}
+  if(+$('rig').value>1){const k=+$('rig').value==2?.75:.5;if(op=='dyn')ae*=k;else ap*=k}
   setLen('ae',ae);setLen('ap',ap);
 }
 
@@ -336,7 +338,7 @@ function calc(){
   if(em){
     const op=$('op').value,loc=len('loc'),so=len('so'),cr=Math.min(len('cr'),D/2);
     ae=Math.min(len('ae'),D);ap=len('ap');
-    const om={slot:{s:.85,f:.85},prof:{s:1,f:1},hem:{s:1.25,f:1},fin:{s:1.15,f:.8}}[op];
+    const om={slot:{s:.85,f:.85},prof:{s:1,f:1},hem:{s:1.25,f:1},fin:{s:1.15,f:.8},dyn:{s:hss?1:DSP[g],f:1}}[op];
     sfm*=om.s;
     const fzAuto=scale(m[4])*om.f*rf.f*(hss?(co?.8:.75):1),user=len('fpt');
     $('fpt').placeholder='Auto: '+fmtLen(fzAuto,true);
@@ -368,7 +370,26 @@ function calc(){
     if(t=='bull'&&ap<cr&&cr>0)info.push(['Effective diameter',De,'len']);
     const ramp={N:3,O:5,C:3,W:5,P:2,K:2,M:1,S:1,H:.5}[g];
     o.ramp=ramp;o.plunge=feed*.3;
-    T.push(`Ramp in at ${ramp}° or helix at 1.3–1.8×D bore; straight plunge only with a center-cutting tool at about ${fmtFeed(feed*.3)}.`);
+    if(op=='dyn'){
+      const pct=ae/D*100,tpr=Math.max(ae,.1*D),ml=Math.min(.01,Math.max(.002,.01*D)),mf=num('mfeed')/(mm?25.4:1);
+      const back=mf>0?Math.min(feed*2,mf):feed*2,hr=.35*D,hf=feed*(nf?.5:.35);
+      o.plunge=hf;o.plbl='Helix entry feed';info.push(['Stepover',`${f(pct,0)}% · ${fmtLen(ae)}`],['Axial depth',`${fmtLen(ap)} · ${f(ap/D,1)}×D`]);
+      if(hss)W.push('Dynamic Mill is built around carbide. With HSS or cobalt the speed boost is left off; expect short tool life at full flute depth.');
+      if(ap<D*1.5)T.push(`Dynamic Mill pays off at full flute depth. You're at ${f(ap/D,1)}×D; go to the full ${fmtLen(loc||ap)} flute in one step if the part allows.`);
+      if(ap>3*D)T.push('Over 3×D deep, chips get trapped: use a chip-breaker (serrated) cutter, air blast or through-coolant, and the stepover has been trimmed 20%.');
+      if(g=='N'&&z>3)T.push('In aluminium, 3 flutes clear chips best at full depth; 4+ flutes can pack.');
+      if(!nf&&z<5)T.push(`In ${GN[g].toLowerCase()}, 5–7 flute HEM cutters put more edges in the cut, so you can feed faster at the same chip load.`);
+      if(!hss)T.push(`Speed raised ${f((DSP[g]-1)*100,0)}% over a normal side cut: the light stepover leaves each flute out of the cut long enough to cool.`);
+      T.push('Dynamic holds engagement constant, so leave feed reductions off in corners. Use flood or air blast to move chips out of the way; recutting chips kills HEM tools.');
+      const L2=(a,b)=>a.padEnd(24,' ')+b;
+      o.gct='Mastercam Dynamic Mill settings';
+      o.gc=['Cut parameters',L2('  Stepover',`${f(pct,1)}%  (${fmtLen(ae)})`),L2('  Toolpath radius',fmtLen(tpr)),L2('  Micro lift distance',fmtLen(ml)),L2('  Back feedrate',fmtFeed(back)),
+        'Depth cuts',L2('  Max rough step',`${fmtLen(ap)}  (full flute: one depth, or turn Depth cuts off)`),
+        'Entry method: helix',L2('  Helix radius',`${fmtLen(hr)}  (bore ${fmtLen(D+2*hr)})`),L2('  Ramp angle',`${ramp}°`),L2('  Entry feed',fmtFeed(hf)),
+        'Tool page',L2('  Spindle speed',f(rpm,0)),L2('  Feed rate',fmtFeed(feed)),L2('  Plunge rate',fmtFeed(hf)),
+        '(Field names from recent Mastercam versions; layout varies by version.)'].join('\n');
+    }
+    if(op!='dyn')T.push(`Ramp in at ${ramp}° or helix at 1.3–1.8×D bore; straight plunge only with a center-cutting tool at about ${fmtFeed(feed*.3)}.`);
   } else if(kind=='tap'){
     const th=THR[+$('thr').value],Dm=th[1],P=th[2],form=$('tapk').value=='form',tdep=len('tdep')||Dm*1.5,k=form?.68:1.299;
     o.D=Dm;De=Dm;
@@ -535,11 +556,11 @@ function calc(){
     ['Feed per tooth (FPT)',fmtLen(fz,true)],
     drill?['Feed per rev',fmtLen(o.fr,true)]:['FPT before thinning',fmtLen(o.fzBase,true)],
     spot?['Spot depth',fmtLen(o.dep)]:drill?['Peck',o.peck]:['Chip thinning',ct>1?'× '+f(ct,2):'None (ae ≥ ½D)'],
-    ...info.map(i=>[i[0],fmtLen(i[1])]),
+    ...info.map(i=>[i[0],typeof i[1]=='string'?i[1]:fmtLen(i[1])]),
     ...(spot?[['Spot Ø',fmtLen(o.sd)]]:[]),
     ['Metal removal',mm?f(mrr*16.387,1)+' cm³/min':f(mrr,2)+' in³/min'],
     ['Torque',mm?f(torque*1.3558,1)+' N·m':f(torque,1)+' lb·ft'],
-    drill?[spot?'Time per spot':'Time per hole',f(o.time,1)+' s']:['Plunge feed',fmtFeed(o.plunge)],
+    drill?[spot?'Time per spot':'Time per hole',f(o.time,1)+' s']:[o.plbl||'Plunge feed',fmtFeed(o.plunge)],
   ])];
   const pct=mhp>0?Math.min(100,hp/mhp*100):0;
   $('kv').innerHTML=cells.map(c=>`<div><b>${esc(c[1])}</b><span>${c[0]}</span></div>`).join('')+
@@ -657,12 +678,12 @@ function tools(){return store.get('fs-tools',[])}
 function listTools(){$('saved').innerHTML='<option value="">Choose a saved tool</option>'+tools().map((t,i)=>`<option value="${i}">${esc(t.name)}</option>`).join('')}
 $('save').onclick=()=>{
   const name=$('tname').value.trim()||`${$('type').selectedOptions[0].text} ${fmtLen(len('dia'))}`;
-  const t={name,sang:$('sang').value,thr:$('thr').value,tapk:$('tapk').value,tie:$('tie').value,cang:$('cang').value,chm:$('chm').value,lead:$('lead').value,type:$('type').value,z:$('z').value,tm:$('tm').value,coat:$('coat').value,dia:len('dia'),loc:len('loc'),so:len('so'),cr:len('cr')};
+  const t={name,op:$('op').value,sang:$('sang').value,thr:$('thr').value,tapk:$('tapk').value,tie:$('tie').value,cang:$('cang').value,chm:$('chm').value,lead:$('lead').value,type:$('type').value,z:$('z').value,tm:$('tm').value,coat:$('coat').value,dia:len('dia'),loc:len('loc'),so:len('so'),cr:len('cr')};
   const all=tools().filter(x=>x.name!==name);all.push(t);all.sort((a,b)=>a.name.localeCompare(b.name));store.set('fs-tools',all);listTools();
   $('saved').value=String(all.findIndex(x=>x.name===name));$('tname').value='';
 };
 $('saved').onchange=()=>{const t=tools()[+$('saved').value];if(!t)return;if(t.type=='drill')t.type='drill-'+(t.tm=='carb'?'carb':'hss');
-  ['type','z','tm','coat'].forEach(k=>$(k).value=t[k]);['sang','thr','tapk','tie','cang','chm','lead'].forEach(k=>{if(t[k])$(k).value=t[k]});['dia','loc','so','cr'].forEach(k=>setLen(k,t[k]));
+  ['type','z','tm','coat'].forEach(k=>$(k).value=t[k]);['op','sang','thr','tapk','tie','cang','chm','lead'].forEach(k=>{if(t[k])$(k).value=t[k]});['dia','loc','so','cr'].forEach(k=>setLen(k,t[k]));
   auto=true;defaults();calc()};
 $('del').onclick=()=>{const i=$('saved').value;if(i==='')return;const all=tools();all.splice(+i,1);store.set('fs-tools',all);listTools()};
 $('copy').onclick=async()=>{

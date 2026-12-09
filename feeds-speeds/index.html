@@ -338,7 +338,9 @@ function calc(){
   if(em){
     const op=$('op').value,loc=len('loc'),so=len('so'),cr=Math.min(len('cr'),D/2);
     ae=Math.min(len('ae'),D);ap=len('ap');
-    const om={slot:{s:.85,f:.85},prof:{s:1,f:1},hem:{s:1.25,f:1},fin:{s:1.15,f:.8},dyn:{s:hss?1:DSP[g],f:1}}[op];
+    // dynamic speed boost fades out between the material's stepover and 30% of D
+    const dynB=hss?0:(DSP[g]-1)*Math.max(0,Math.min(1,(.3*D-ae)/(.3*D-1.2*DSO[g]*D)));
+    const om={slot:{s:.85,f:.85},prof:{s:1,f:1},hem:{s:1.25,f:1},fin:{s:1.15,f:.8},dyn:{s:1+dynB,f:1}}[op];
     sfm*=om.s;
     const fzAuto=scale(m[4])*om.f*rf.f*(hss?(co?.8:.75):1),user=len('fpt');
     $('fpt').placeholder='Auto: '+fmtLen(fzAuto,true);
@@ -379,7 +381,9 @@ function calc(){
       if(ap>3*D)T.push('Over 3×D deep, chips get trapped: use a chip-breaker (serrated) cutter, air blast or through-coolant, and the stepover has been trimmed 20%.');
       if(g=='N'&&z>3)T.push('In aluminium, 3 flutes clear chips best at full depth; 4+ flutes can pack.');
       if(!nf&&z<5)T.push(`In ${GN[g].toLowerCase()}, 5–7 flute HEM cutters put more edges in the cut, so you can feed faster at the same chip load.`);
-      if(!hss)T.push(`Speed raised ${f((DSP[g]-1)*100,0)}% over a normal side cut: the light stepover leaves each flute out of the cut long enough to cool.`);
+      if(ae>2*DSO[g]*D)W.push(`A ${f(pct,0)}% stepover is a heavy side cut, not a dynamic one. In ${GN[g].toLowerCase()} use about ${f(DSO[g]*100,0)}% (${fmtLen(DSO[g]*D)}) at full depth: radial force drops, chatter stops and chip thinning lets you feed much faster. Press "Use suggested depths".`);
+      if(dynB>0)T.push(`Speed raised ${f(dynB*100,0)}% over a normal side cut: the light stepover leaves each flute out of the cut long enough to cool.`);
+      else if(!hss)T.push('No dynamic speed boost at this stepover: the flutes stay in the cut too long to cool.');
       T.push('Dynamic holds engagement constant, so leave feed reductions off in corners. Use flood or air blast to move chips out of the way; recutting chips kills HEM tools.');
       const L2=(a,b)=>a.padEnd(24,' ')+b;
       o.gct='Mastercam Dynamic Mill settings';

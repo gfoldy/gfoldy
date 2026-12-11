@@ -115,7 +115,7 @@ a{color:var(--br)}
   <fieldset data-k="flat ball bull"><legend>How you're cutting</legend>
     <label>Operation<select id="op">
       <option value="slot">Slotting (full width)</option><option value="prof" selected>Profile / side milling</option>
-      <option value="dyn">Mastercam Dynamic Mill (full flute)</option><option value="hem">HEM / adaptive (generic)</option><option value="fin">Finishing pass</option></select></label>
+      <option value="dyn">Mastercam Dynamic Mill (full flute)</option><option value="hem">HEM / adaptive (generic)</option><option value="fin">Finishing pass</option><option value="facing">Facing (top of part)</option></select></label>
     <div class="row">
       <label>Width of cut, ae <small class="u">in</small><input id="ae" type="number" step="any" min="0"></label>
       <label>Depth of cut, ap <small class="u">in</small><input id="ap" type="number" step="any" min="0"></label>
@@ -282,6 +282,8 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e)
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let mm=false,auto=true,last={};
 // Dynamic Mill: stepover (fraction of D) and speed boost by material group
+// Facing: depth per pass for a 1/2" tool by material group
+const FAP={N:.06,O:.06,W:.06,C:.03,P:.03,K:.03,M:.02,S:.02,H:.01};
 const DSO={N:.15,O:.15,C:.1,W:.2,P:.1,K:.12,M:.08,S:.07,H:.05},DSP={N:1.2,O:1.1,C:1,W:1,P:1.4,K:1.3,M:1.3,S:1.25,H:1.2};
 const LEN=['dia','loc','so','cr','ae','ap','hd','fpt','ndd','sdia','tdep','cw','csd','fae','fap'];
 $('mat').innerHTML=Object.keys(GN).map(g=>`<optgroup label="${GN[g]}">`+M.map((m,i)=>m[1]==g?`<option value="${i}">${m[0]}</option>`:'').join('')+'</optgroup>').join('');
@@ -294,9 +296,9 @@ const f=(v,d)=>v.toLocaleString(undefined,{maximumFractionDigits:d,minimumFracti
 
 function defaults(){
   const D=len('dia'),op=$('op').value,g=M[+$('mat').value][1],loc=len('loc')||D*2.5;
-  const r={slot:[1,(g=='N'||g=='O')?.75:.5],prof:[.3,1],hem:[.1,Math.min(2.5,loc/D*.9)],fin:[.03,1],dyn:[DSO[g]*(loc/D>3?.8:1),loc/D]}[op];
+  const r={slot:[1,(g=='N'||g=='O')?.75:.5],prof:[.3,1],hem:[.1,Math.min(2.5,loc/D*.9)],fin:[.03,1],dyn:[DSO[g]*(loc/D>3?.8:1),loc/D],facing:[.65,FAP[g]*Math.min(2,Math.max(.5,D/.5))/D]}[op];
   let ae=r[0]*D,ap=Math.min(r[1]*D,loc);
-  if(g=='H'||g=='S'){ap*=op=='hem'||op=='dyn'?1:.7}
+  if(g=='H'||g=='S'){ap*=op=='hem'||op=='dyn'||op=='facing'?1:.7}
   if(+$('rig').value>1){const k=+$('rig').value==2?.75:.5;if(op=='dyn')ae*=k;else ap*=k}
   setLen('ae',ae);setLen('ap',ap);
 }
@@ -340,7 +342,7 @@ function calc(){
     ae=Math.min(len('ae'),D);ap=len('ap');
     // dynamic speed boost fades out between the material's stepover and 30% of D
     const dynB=hss?0:(DSP[g]-1)*Math.max(0,Math.min(1,(.3*D-ae)/(.3*D-1.2*DSO[g]*D)));
-    const om={slot:{s:.85,f:.85},prof:{s:1,f:1},hem:{s:1.25,f:1},fin:{s:1.15,f:.8},dyn:{s:1+dynB,f:1}}[op];
+    const om={slot:{s:.85,f:.85},prof:{s:1,f:1},hem:{s:1.25,f:1},fin:{s:1.15,f:.8},dyn:{s:1+dynB,f:1},facing:{s:1.1,f:1}}[op];
     sfm*=om.s;
     const fzAuto=scale(m[4])*om.f*rf.f*(hss?(co?.8:.75):1),user=len('fpt');
     $('fpt').placeholder='Auto: '+fmtLen(fzAuto,true);
@@ -393,7 +395,28 @@ function calc(){
         'Tool page',L2('  Spindle speed',f(rpm,0)),L2('  Feed rate',fmtFeed(feed)),L2('  Plunge rate',fmtFeed(hf)),
         '(Field names from recent Mastercam versions; layout varies by version.)'].join('\n');
     }
-    if(op!='dyn')T.push(`Ramp in at ${ramp}° or helix at 1.3–1.8×D bore; straight plunge only with a center-cutting tool at about ${fmtFeed(feed*.3)}.`);
+    if(op=='facing'){
+      const pct=ae/D*100,fin=ap<=.012,appr=D/2+.1,ext=D/2+.05;
+      o.plunge=feed;o.plbl='Lead-in feed (from outside the part)';
+      info.push(['Stepover',`${f(pct,0)}% · ${fmtLen(ae)}`],['Depth per pass',fmtLen(ap)]);
+      if(t=='ball')W.push('A ball nose leaves scallops on a flat face. Use a flat or bull-nose end mill for facing.');
+      if(t=='flat'&&!fin)T.push('A bull nose or a small corner radius (0.015–0.030") leaves a smoother face and a stronger corner than a sharp flat end mill.');
+      if(pct>80)W.push('Stepover over 80%: the edge of each pass leaves a ridge, and near-full-width cuts rub. Use 60–75%.');
+      if(pct<40)T.push('Stepover under 40% makes facing slow for no gain in finish; 60–75% is normal.');
+      if(ap>FAP[g]*2*Math.max(1,D/.5))W.push(`That's a deep facing cut for ${GN[g].toLowerCase()}. Take it in several passes or rough it with Dynamic Mill and leave ${fmtLen(fin?.005:.01)} for a finish face.`);
+      T.push(fin?'Finish facing: one-way climb passes, a sharp tool and the same direction every pass give the most even finish.':`Leave about ${fmtLen(.01)} for a final finish pass at ${fmtLen(.005)}–${fmtLen(.01)} deep and 50–60% stepover.`);
+      if(g=='M'||g=='S')T.push(`Don't skim less than ${fmtLen(.005)} deep in ${GN[g].toLowerCase()}: the edge rubs on the hardened skin left by the last pass. Keep the feed up too.`);
+      T.push('Cross-hatch or dished tool marks mean the spindle tram is out, not that the feeds are wrong.');
+      T.push(`For a face more than about 4× the tool width, the Face mill tool type will be faster.`);
+      const L2=(a,b)=>a.padEnd(24,' ')+b;
+      o.gct='Mastercam Facing settings';
+      o.gc=['Cut parameters',L2('  Style',fin?'One way (climb)':'Zigzag, or One way for the best finish'),L2('  Cut stepover',`${f(pct,0)}%  (${fmtLen(ae)})`),L2('  Across overlap','50%'),L2('  Along overlap','50%'),
+        L2('  Approach distance',fmtLen(appr)),L2('  Exit distance',fmtLen(ext)),L2('  Move between cuts','High speed loops'),
+        'Depth cuts',L2('  Max rough step',fmtLen(ap)),L2('  Finish cuts',`1 at ${fmtLen(fin?ap:.008)}`),
+        'Tool page',L2('  Spindle speed',f(rpm,0)),L2('  Feed rate',fmtFeed(feed)),L2('  Plunge rate',`${fmtFeed(feed*.3)} (only if it must plunge)`),
+        '(Field names from recent Mastercam versions; layout varies by version.)'].join('\n');
+    }
+    if(op!='dyn'&&op!='facing')T.push(`Ramp in at ${ramp}° or helix at 1.3–1.8×D bore; straight plunge only with a center-cutting tool at about ${fmtFeed(feed*.3)}.`);
   } else if(kind=='tap'){
     const th=THR[+$('thr').value],Dm=th[1],P=th[2],form=$('tapk').value=='form',tdep=len('tdep')||Dm*1.5,k=form?.68:1.299;
     o.D=Dm;De=Dm;

@@ -68,7 +68,10 @@ a{color:var(--br)}
 .use{all:unset;cursor:pointer;font-weight:700;color:var(--br);padding:10px 4px;margin:-10px 0}.use:focus-visible{outline:3px solid var(--br)}
 #dt tbody tr:hover{background:var(--bg)}
 .dhead{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:12px}
-@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.out{order:-1}}
+.cgrid{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:24px;align-items:start}
+.verdict{font-size:20px;font-weight:700;line-height:1.3;margin:0 0 8px}
+#ct tr.best td{font-weight:800}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}.out{order:-1}.cgrid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){table{font-size:13px}.res{grid-template-columns:minmax(0,1fr)}.res>div+div{margin-top:12px}.fig{min-height:240px}}
 </style>
 </head>
@@ -196,6 +199,27 @@ a{color:var(--br)}
   <p class="note">Starting values from published tooling charts. Your tool maker's numbers for that exact tool come first; adjust by sound, chips and tool wear.</p>
 </section>
 </div></main>
+
+<section class="band" id="chatter" style="padding-top:0"><div class="wrap pan">
+  <h2>Chatter check from a recording</h2>
+  <p class="sub" style="margin:0 0 14px">Record 10–20 seconds of the cut on your phone, 1–3 ft from the tool, and load it here. It finds the pitch of the scream, tells you whether it's chatter, and gives spindle speeds that should run quiet with the feed adjusted to keep the same chip load.</p>
+  <div class="cgrid">
+    <div>
+      <label>Recording of the cut <small>· audio or video file</small><input type="file" id="cf" accept="audio/*,video/*"></label>
+      <label>Spindle running, not cutting <small>· optional, same RPM; filters out machine noise</small><input type="file" id="cb" accept="audio/*,video/*"></label>
+      <div class="row">
+        <label>RPM in the recording<input id="crpm" type="number" min="1" step="any" inputmode="decimal"></label>
+        <label>Flutes<input id="cz" type="number" min="1" step="1" inputmode="numeric"></label>
+      </div>
+      <label>Feed in the recording <small class="fu2">in/min</small><input id="cfeed" type="number" min="0" step="any" inputmode="decimal"></label>
+      <div class="acts" style="margin-top:0"><button type="button" class="btn solid" id="cgo">Analyse recording</button><span class="note" id="cst">Blank fields use the calculator's current values.</span></div>
+    </div>
+    <div aria-live="polite">
+      <div id="cout"><p class="note">Results show here: the scream frequency, what's causing it, and speeds to try.</p></div>
+      <div class="fig hidden" id="cfig" style="min-height:220px"><svg id="csv" role="img" aria-label="Sound spectrum of the recording"></svg></div>
+    </div>
+  </div>
+</div></section>
 
 <section class="band" id="drills" style="padding-top:0"><div class="wrap pan">
   <div class="dhead"><div><h2 style="margin:0">Standard HSS and cobalt drills</h2>
@@ -640,6 +664,7 @@ function calc(){
   draw();
   saveState();
   if(typeof chart=='function')chart();
+  if(typeof chatPh=='function')chatPh();
   const dv=len('dia'),o2=[...$('dsz').options].find(x=>x.value&&Math.abs(+x.value-dv)<5e-5);$('dsz').value=o2?o2.value:'';
 }
 function fmtLen(v,fine){return mm?f(v*25.4,fine?3:2)+' mm':f(v,fine?4:3)+' in'}
@@ -817,6 +842,83 @@ $('dt').onclick=e=>{const b=e.target.closest('.use');if(!b)return;
   $('type').value='drill-'+b.dataset.m;$('coat').value='none';$('z').value=2;setLen('dia',+b.dataset.d);setLen('hd',3*+b.dataset.d);$('cool').value='flood';
   calc();window.scrollTo({top:$('f').getBoundingClientRect().top+scrollY-12,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
 $('dsz').onchange=()=>{if($('dsz').value){setLen('dia',+$('dsz').value);calc()}};
+
+// --- chatter check from a recording ---
+let chat=null;
+function chatPh(){if(!last.rpm)return;$('crpm').placeholder=f(last.rpm,0);$('cz').placeholder=String(last.z||'');$('cfeed').placeholder=mm?f(last.feed*25.4,0):f(last.feed,1);document.querySelector('.fu2').textContent=mm?'mm/min':'in/min'}
+function fft(re,im){const n=re.length;
+  for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){let t=re[i];re[i]=re[j];re[j]=t;t=im[i];im[i]=im[j];im[j]=t}}
+  for(let L=2;L<=n;L<<=1){const a=-2*Math.PI/L,wr=Math.cos(a),wi=Math.sin(a),h=L/2;
+    for(let i=0;i<n;i+=L){let cr=1,ci=0;for(let k=0;k<h;k++){const p=i+k,q=p+h,tr=re[q]*cr-im[q]*ci,ti=re[q]*ci+im[q]*cr;re[q]=re[p]-tr;im[q]=im[p]-ti;re[p]+=tr;im[p]+=ti;const t=cr*wr-ci*wi;ci=cr*wi+ci*wr;cr=t}}}}
+async function spectrum(file){
+  const ab=await new OfflineAudioContext(1,44100,44100).decodeAudioData(await file.arrayBuffer());
+  const sr=ab.sampleRate,len=Math.min(ab.length,sr*30),x=new Float32Array(len);
+  for(let c=0;c<ab.numberOfChannels;c++){const d=ab.getChannelData(c);for(let i=0;i<len;i++)x[i]+=d[i]/ab.numberOfChannels}
+  const N=8192,w=new Float64Array(N);for(let i=0;i<N;i++)w[i]=.5-.5*Math.cos(2*Math.PI*i/(N-1));
+  const P=new Float64Array(N/2);let fr=0;
+  for(let s0=0;s0+N<=len;s0+=N/2){const re=new Float64Array(N),im=new Float64Array(N);for(let i=0;i<N;i++)re[i]=x[s0+i]*w[i];fft(re,im);for(let k=0;k<N/2;k++)P[k]+=re[k]*re[k]+im[k]*im[k];fr++}
+  if(!fr)throw new Error('Recording is too short; use at least 1 second.');
+  return {dB:Array.from(P,v=>10*Math.log10(v/fr+1e-20)),hz:sr/N,sr,dur:len/sr};
+}
+$('cgo').onclick=async()=>{
+  const fl=$('cf').files[0];if(!fl){$('cst').textContent='Choose a recording of the cut first.';return}
+  $('cst').textContent='Analysing…';
+  try{
+    const A=await spectrum(fl),B=$('cb').files[0]?await spectrum($('cb').files[0]):null;
+    const rpm=num('crpm')||last.rpm,z=Math.round(num('cz')||last.z||4),feed=$('cfeed').value!==''?num('cfeed')/(mm?25.4:1):last.feed;
+    const lo=Math.ceil(80/A.hz),hi=Math.min(A.dB.length-2,Math.floor(Math.min(12000,A.sr/2-200)/A.hz));
+    let mx=-1e9;for(let k=lo;k<=hi;k++)mx=Math.max(mx,A.dB[k]);
+    let best=-1,bs=-1e9;
+    for(let k=lo;k<=hi;k++){if(A.dB[k]<mx-25)continue;if(A.dB[k]<A.dB[k-1]||A.dB[k]<A.dB[k+1])continue;const sc=B?A.dB[k]-B.dB[k]:A.dB[k];if(sc>bs){bs=sc;best=k}}
+    const band=A.dB.slice(lo,hi).sort((a,b)=>a-b),med=band[band.length>>1];
+    const y0=A.dB[best-1],y1=A.dB[best],y2=A.dB[best+1],d=(y0-y2)/(2*(y0-2*y1+y2)||1);
+    const fc=(best+(isFinite(d)?Math.max(-.5,Math.min(.5,d)):0))*A.hz,prom=y1-med;
+    chat={A,fc,rpm,z,feed,prom};chatShow();
+    $('cst').textContent=`Analysed ${f(A.dur,1)} s${B?' with machine noise filtered':''}.`;
+  }catch(e){$('cst').textContent='Could not read that file. Try a .m4a, .mp3, .wav or .mp4 recording.';$('cout').innerHTML='';$('cfig').classList.add('hidden')}
+};
+function chatShow(){
+  const {A,fc,rpm,z,feed,prom}=chat,ftp=rpm*z/60,fs=rpm/60,tol=Math.max(.04*ftp,2*A.hz),weak=prom<10;
+  const kT=Math.round(fc/ftp),forced=!weak&&kT>=1&&Math.abs(fc-kT*ftp)<tol;
+  const kS=Math.round(fc/fs),spin=!weak&&!forced&&kS>=1&&kS<=4&&Math.abs(fc-kS*fs)<tol;
+  const fz=feed/(rpm*z),fF=v=>mm?f(v*25.4,0)+' mm/min':f(v,1)+' in/min';
+  let h=`<p class="verdict">${weak?'No clear tone found':'Loudest tone: '+f(fc,0)+' Hz'}</p><p class="note" style="margin:0 0 10px">Flutes hit the material ${f(ftp,1)} times a second (${f(rpm,0)} RPM × ${z} ÷ 60). Chip per tooth in the recording: ${mm?f(fz*25.4,3)+' mm':f(fz,4)+' in'}.</p>`;
+  const W2=[];
+  if(weak)h+='<p>No clear tone stands out from the background, so there\'s nothing to tune against. Record closer to the cut (phone 1–2 ft away, door open if it\'s safe), or add a spindle-only clip so machine noise can be filtered out.</p>';
+  else if(forced)h+=`<p>That's ${kT}× the flute-hit rate, so the cut itself is driving the noise rather than the tool ringing on its own. A different spindle speed won't fix this. Lighten the cut (smaller stepover or depth), shorten the stick-out, check runout, and clamp the part more firmly.</p>`;
+  else if(spin)h+=`<p>That's ${kS}× spindle speed, which points to runout, imbalance or a bearing rather than the cut. Indicate the tool near the tip (aim for under 0.0005"), clean and reseat the holder, and try another holder.</p>`;
+  else{
+    const mxR=num('mrpm')||1e9,c=[];
+    for(let n=1;n<=80;n++){const r=60*fc/(z*n);if(r<=mxR&&r>=Math.max(150,rpm*.45)&&r<=rpm*1.8)c.push({n,r})}
+    c.sort((a,b)=>Math.abs(a.r-rpm)-Math.abs(b.r-rpm));const pick=c.slice(0,4).sort((a,b)=>b.r-a.r);
+    h+=`<p>That isn't a multiple of the flute-hit rate, so it's <b>chatter</b>: the tool, holder or part ringing at its own frequency. Speeds where each flute arrives in step with that ring usually cut quietly. Try the nearest one first; the feed is scaled to keep the same chip per tooth.</p>`;
+    if(pick.length){const near=c[0];
+      h+=`<div class="scroll"><table id="ct"><thead><tr><th>Speed to try</th><th>RPM</th><th>Feed</th><th>Change</th></tr></thead><tbody>`+pick.map(p=>`<tr class="${p===near?'best':''}"><td>${p===near?'Try first':'Option'}</td><td>${f(p.r,0)}</td><td>${fF(feed*p.r/rpm)}</td><td>${p.r>rpm?'+':''}${f((p.r/rpm-1)*100,0)}%</td></tr>`).join('')+'</tbody></table></div>';
+      if(near.n>8)W2.push('Quiet speeds are close together at this frequency, so changing speed helps less. If the first one or two don\'t fix it, make the setup stiffer: shorter stick-out, a lighter stepover or depth, or a better holder.');
+      W2.push('If the suggested speed is only partly quieter, try 2–3% either side of it. If the pitch of the scream changes completely, record again and re-run.');
+    }else W2.push('No quiet speed falls within your machine\'s RPM range. Make the setup stiffer instead: shorter stick-out, a lighter cut, or a better holder.');
+  }
+  $('cout').innerHTML=h+(W2.length?'<ul class="warn">'+W2.map(w=>`<li class="tip">${esc(w)}</li>`).join('')+'</ul>':'');
+  $('cfig').classList.remove('hidden');chatDraw();
+}
+function chatDraw(){
+  if(!chat)return;const sv2=$('csv'),W=sv2.clientWidth,H=sv2.clientHeight;if(!W||!H)return;
+  const {A,fc,rpm,z}=chat,ftp=rpm*z/60,fmax=Math.min(A.sr/2,Math.max(2000,fc*2.2)),kmax=Math.floor(fmax/A.hz);
+  const cs=getComputedStyle(document.documentElement),ink=getComputedStyle(document.body).color,br=cs.getPropertyValue('--br'),mu=cs.getPropertyValue('--mut'),ln=cs.getPropertyValue('--line');
+  let top=-1e9,bot=1e9;for(let k=2;k<kmax;k++){top=Math.max(top,A.dB[k]);bot=Math.min(bot,A.dB[k])}bot=Math.max(bot,top-70);
+  const pl=8,pb=22,X=fr=>pl+fr/fmax*(W-pl*2),Y=v=>34+(1-(Math.max(v,bot)-bot)/(top-bot))*(H-pb-34);
+  let s='',pts=[];const step=Math.max(1,Math.floor(kmax/W));
+  for(let k=2;k<kmax;k+=step){let m=-1e9;for(let j=k;j<k+step&&j<kmax;j++)m=Math.max(m,A.dB[j]);pts.push(X(k*A.hz).toFixed(1)+','+Y(m).toFixed(1))}
+  for(let k=1;k*ftp<fmax;k++)s+=`<line x1="${X(k*ftp)}" x2="${X(k*ftp)}" y1="34" y2="${H-pb}" stroke="${ln}" stroke-dasharray="2 3"/>`;
+  s+=`<line x1="${pl}" x2="${W-pl}" y1="${H-pb}" y2="${H-pb}" stroke="${ln}"/>`;
+  s+=`<polyline points="${pts.join(' ')}" fill="none" stroke="${ink}" stroke-width="1.5"/>`;
+  const px=X(fc),py=Y(A.dB[Math.round(fc/A.hz)]);
+  s+=`<circle cx="${px}" cy="${py}" r="5" fill="${br}"/><text x="${px>W*.6?px-8:px+8}" y="${py-4}" text-anchor="${px>W*.6?'end':'start'}" font-size="13" fill="${br}">${f(fc,0)} Hz</text>`;
+  const tk=W<520?4:8;for(let i=0;i<=tk;i++){const fr=fmax*i/tk;s+=`<text x="${X(fr)}" y="${H-6}" font-size="12" fill="${mu}" text-anchor="${i==0?'start':i==tk?'end':'middle'}">${fr>=1000?f(fr/1000,1)+'k':f(fr,0)}</text>`}
+  if(W>=520)s+=`<text x="${W-pl}" y="16" font-size="12" fill="${mu}" text-anchor="end">dotted: flute-hit rate and multiples</text>`;
+  sv2.innerHTML=s;
+}
+const cro=new ResizeObserver(chatDraw);cro.observe($('csv'));
 
 // --- start ---
 const s0=store.get('fs-state',null);

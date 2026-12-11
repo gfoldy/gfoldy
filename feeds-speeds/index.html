@@ -115,12 +115,19 @@ a{color:var(--br)}
   <fieldset data-k="flat ball bull"><legend>How you're cutting</legend>
     <label>Operation<select id="op">
       <option value="slot">Slotting (full width)</option><option value="prof" selected>Profile / side milling</option>
-      <option value="dyn">Mastercam Dynamic Mill (full flute)</option><option value="hem">HEM / adaptive (generic)</option><option value="fin">Finishing pass</option><option value="facing">Facing (top of part)</option></select></label>
-    <div class="row">
+      <option value="dyn">Mastercam Dynamic Mill (full flute)</option><option value="hem">HEM / adaptive (generic)</option><option value="fin">Finishing pass</option><option value="facing">Facing (top of part)</option><option value="helix">Helix bore (circular ramp into a hole)</option></select></label>
+    <div class="row" id="aerow">
       <label>Width of cut, ae <small class="u">in</small><input id="ae" type="number" step="any" min="0"></label>
       <label>Depth of cut, ap <small class="u">in</small><input id="ap" type="number" step="any" min="0"></label>
     </div>
     <button type="button" class="btn" id="auto">Use suggested depths</button>
+    <div id="hbf" class="hidden">
+      <div class="row">
+        <label>Hole Ø <small class="u">in</small><input id="hbd" type="number" step="any" min="0" inputmode="decimal"></label>
+        <label>Hole depth <small class="u">in</small><input id="hdep" type="number" step="any" min="0" inputmode="decimal"></label>
+      </div>
+      <label>Pre-drilled Ø <small class="u">in</small> <small>· blank if boring from solid</small><input id="hpd" type="number" step="any" min="0" inputmode="decimal"></label>
+    </div>
   </fieldset>
   <fieldset data-k="drill ream"><legend>Hole</legend>
     <label>Standard size<select id="dsz"><option value="">Pick a size, or type a diameter</option></select></label>
@@ -285,7 +292,7 @@ let mm=false,auto=true,last={};
 // Facing: depth per pass for a 1/2" tool by material group
 const FAP={N:.06,O:.06,W:.06,C:.03,P:.03,K:.03,M:.02,S:.02,H:.01};
 const DSO={N:.15,O:.15,C:.1,W:.2,P:.1,K:.12,M:.08,S:.07,H:.05},DSP={N:1.2,O:1.1,C:1,W:1,P:1.4,K:1.3,M:1.3,S:1.25,H:1.2};
-const LEN=['dia','loc','so','cr','ae','ap','hd','fpt','ndd','sdia','tdep','cw','csd','fae','fap'];
+const LEN=['dia','loc','so','cr','ae','ap','hd','fpt','ndd','sdia','tdep','cw','csd','fae','fap','hbd','hdep','hpd'];
 $('mat').innerHTML=Object.keys(GN).map(g=>`<optgroup label="${GN[g]}">`+M.map((m,i)=>m[1]==g?`<option value="${i}">${m[0]}</option>`:'').join('')+'</optgroup>').join('');
 $('mat').value='0';
 $('thr').innerHTML=`<optgroup label="Inch (UNC / UNF)">`+THR.map((t,i)=>t[3]?'':`<option value="${i}">${t[0]}</option>`).join('')+'</optgroup><optgroup label="Metric">'+THR.map((t,i)=>t[3]?`<option value="${i}">${t[0]}</option>`:'').join('')+'</optgroup>';$('thr').value='7';
@@ -296,7 +303,7 @@ const f=(v,d)=>v.toLocaleString(undefined,{maximumFractionDigits:d,minimumFracti
 
 function defaults(){
   const D=len('dia'),op=$('op').value,g=M[+$('mat').value][1],loc=len('loc')||D*2.5;
-  const r={slot:[1,(g=='N'||g=='O')?.75:.5],prof:[.3,1],hem:[.1,Math.min(2.5,loc/D*.9)],fin:[.03,1],dyn:[DSO[g]*(loc/D>3?.8:1),loc/D],facing:[.65,FAP[g]*Math.min(2,Math.max(.5,D/.5))/D]}[op];
+  const r={slot:[1,(g=='N'||g=='O')?.75:.5],prof:[.3,1],hem:[.1,Math.min(2.5,loc/D*.9)],fin:[.03,1],dyn:[DSO[g]*(loc/D>3?.8:1),loc/D],facing:[.65,FAP[g]*Math.min(2,Math.max(.5,D/.5))/D],helix:[1,.5]}[op];
   let ae=r[0]*D,ap=Math.min(r[1]*D,loc);
   if(g=='H'||g=='S'){ap*=op=='hem'||op=='dyn'||op=='facing'?1:.7}
   if(+$('rig').value>1){const k=+$('rig').value==2?.75:.5;if(op=='dyn')ae*=k;else ap*=k}
@@ -309,6 +316,7 @@ function calc(){
   const D=len('dia'),z=Math.max(1,Math.round(num('z'))),hss=tmv!='carb',coat=$('coat').value,rig=+$('rig').value;
   const W=[],T=[];
   document.querySelectorAll('[data-k]').forEach(e=>e.classList.toggle('hidden',!e.dataset.k.split(' ').includes(kind)));
+  const hx=em&&$('op').value=='helix';$('hbf').classList.toggle('hidden',!hx);$('aerow').classList.toggle('hidden',hx);$('auto').classList.toggle('hidden',hx);
   $('cwl').classList.toggle('hidden',$('chm').value!='edge');$('csl').classList.toggle('hidden',$('chm').value=='edge');
   if(!(D>0)){$('oRpm').textContent='–';$('oFeed').textContent='–';$('kv').innerHTML='';$('warn').innerHTML='<li>Enter a tool diameter.</li>';$('gc').innerHTML='';return}
   const nf=g=='N'||g=='O'||g=='C'||g=='W';
@@ -340,9 +348,19 @@ function calc(){
   if(em){
     const op=$('op').value,loc=len('loc'),so=len('so'),cr=Math.min(len('cr'),D/2);
     ae=Math.min(len('ae'),D);ap=len('ap');
+    let hb=null;
+    if(op=='helix'){
+      const Dh=len('hbd')||D*1.6,hd=len('hdep')||D,pd=Math.min(len('hpd'),Dh),path=Math.max(Dh-D,1e-6);
+      $('hbd').placeholder='Auto: '+fmtLen(D*1.6);$('hdep').placeholder='Auto: '+fmtLen(D);
+      const angG={N:3,O:5,C:2,W:5,P:2.5,K:2.5,M:1.5,S:1.5,H:1}[g],capP=D*{N:.15,O:.2,C:.06,W:.2,P:.08,K:.08,M:.06,S:.05,H:.03}[g];
+      const pitch=Math.min(Math.PI*path*Math.tan(angG*Math.PI/180),capP),ang=Math.atan(pitch/(Math.PI*path))*180/Math.PI;
+      const solid=!(pd>D*.2);
+      ae=solid?D:Math.min(D,(Dh-pd)/2);ap=pitch;
+      hb={Dh,hd,pd:solid?0:pd,path,pitch,ang,solid,angG};
+    }
     // dynamic speed boost fades out between the material's stepover and 30% of D
     const dynB=hss?0:(DSP[g]-1)*Math.max(0,Math.min(1,(.3*D-ae)/(.3*D-1.2*DSO[g]*D)));
-    const om={slot:{s:.85,f:.85},prof:{s:1,f:1},hem:{s:1.25,f:1},fin:{s:1.15,f:.8},dyn:{s:1+dynB,f:1},facing:{s:1.1,f:1}}[op];
+    const om={slot:{s:.85,f:.85},prof:{s:1,f:1},hem:{s:1.25,f:1},fin:{s:1.15,f:.8},dyn:{s:1+dynB,f:1},facing:{s:1.1,f:1},helix:hb&&(hb.solid||ae>=D/2)?{s:1,f:.9}:{s:1,f:1}}[op];
     sfm*=om.s;
     const fzAuto=scale(m[4])*om.f*rf.f*(hss?(co?.8:.75):1),user=len('fpt');
     $('fpt').placeholder='Auto: '+fmtLen(fzAuto,true);
@@ -366,6 +384,7 @@ function calc(){
     if(rpm>num('mrpm')&&num('mrpm')>0){rpm=num('mrpm');T.push(`Spindle limited to ${f(rpm,0)} RPM (ideal ${f(o.rpmIdeal,0)}). Running slower; chip load kept, so feed drops with it.`)}
     feed=rpm*z*fz;
     mrr=(op=='slot'?D:ae)*ap*feed;
+    if(hb){hb.edge=feed;feed*=hb.path/hb.Dh;hb.rev=feed/(Math.PI*hb.path);hb.zf=hb.rev*hb.pitch;mrr=Math.PI/4*(hb.Dh**2-hb.pd**2)*hb.zf}
     if(ap>loc&&loc>0)W.push('Depth of cut is longer than the flute length.');
     if(op=='slot'&&g=='N'&&z>3)W.push(`${z} flutes in an aluminium slot will pack chips. Use 2–3 flutes for slotting non-ferrous metals.`);
     if(op=='slot'&&ap>D)W.push('Slots deeper than 1×D: step down in passes or use an adaptive toolpath.');
@@ -416,7 +435,30 @@ function calc(){
         'Tool page',L2('  Spindle speed',f(rpm,0)),L2('  Feed rate',fmtFeed(feed)),L2('  Plunge rate',`${fmtFeed(feed*.3)} (only if it must plunge)`),
         '(Field names from recent Mastercam versions; layout varies by version.)'].join('\n');
     }
-    if(op!='dyn'&&op!='facing')T.push(`Ramp in at ${ramp}° or helix at 1.3–1.8×D bore; straight plunge only with a center-cutting tool at about ${fmtFeed(feed*.3)}.`);
+    if(hb){
+      const {Dh,hd,pd,path,pitch,ang,solid,edge,zf}=hb,r=Dh/D;
+      o.plunge=zf;o.plbl='Z feed (down the hole)';
+      info.push(['Pitch per turn',`${fmtLen(pitch,true)} · ${f(ang,1)}°`],['Feed at cutting edge',fmtFeed(edge)],['Tool-centre path Ø',fmtLen(path)]);
+      o.tm={Dm:Dh,D,ext:false,pathD:path,lbl:'Hole Ø'};
+      const turns=hd/pitch;o.time=(turns+1)*Math.PI*path/feed*60;info.push(['Cycle time (rough + finish)',`${f(o.time/60,1)} min · ${f(turns,0)} turns`]);
+      if(r<1.05)W.push('The hole has to be bigger than the tool. For a hole this size, drill or plunge instead.');
+      else if(r<1.2)W.push(`Hole is only ${f(r,2)}×D: chips can't get out past the tool and it rubs the bottom. Aim for 1.2–1.8×D, or drill first.`);
+      let passes=1;
+      if(solid&&r>2){passes=Math.ceil((Dh-D)/(1.3*D));W.push(`From solid, a hole over 2×D leaves a core of Ø${fmtLen(Dh-2*D)}. Use ${passes} rough passes stepping out ${fmtLen(.65*D)} at a time, or pre-drill.`)}
+      if(hd>loc&&loc>0)W.push('Hole is deeper than the flute length; the shank will rub the wall.');
+      if(solid)T.push('From solid the tool is engaged all the way round, so chip load is set like a slot; the shallow pitch keeps heat down, so speed stays at a normal side-cut level. Use a centre-cutting end mill. Pre-drilling the hole first cuts the time and the load.');
+      else T.push(`With a ${fmtLen(pd)} pre-drill the tool only takes ${fmtLen(ae)} per side, so chip thinning lets it feed faster.`);
+      T.push(`Feed shown is for the tool centre: on an internal arc the edge travels ${f(Dh/path,2)}× faster than the centre, so the feed is cut to keep the chip load right. Use the edge feed only if your control applies arc feed compensation itself.`);
+      T.push(`Ramp at ${f(ang,1)}° (${fmtLen(pitch,true)} per turn). Steeper loads the end teeth; ${ang<hb.angG-.05?'pitch is limited by the tool size here':'this is the usual angle for this material'}.`);
+      T.push(`Rough to ${fmtLen(Dh-.01)}, then a climb finish pass at full depth taking ${fmtLen(.005)} per side for size and finish.`);
+      const L2=(a,b)=>a.padEnd(24,' ')+b;
+      o.gct='Mastercam Helix Bore settings';
+      o.gc=['Rough / finish parameters',L2('  Rough pitch',fmtLen(pitch,true)),L2('  Rough passes',String(passes)),...(passes>1?[L2('  Rough stepover',fmtLen(.65*D))]:[]),
+        L2('  Finish passes','1'),L2('  Finish stepover',fmtLen(.005,true)),L2('  Finish pitch',`${fmtLen(hd)} (one turn, full depth)`),L2('  Output arc moves','On'),
+        'Tool page',L2('  Spindle speed',f(rpm,0)),L2('  Feed rate',`${fmtFeed(feed)}  (tool centre)`),L2('  Finish feed',fmtFeed(feed*.8)),
+        `(Edge feed ${fmtFeed(edge)}. Field names from recent Mastercam versions; layout varies by version.)`].join('\n');
+    }
+    if(op!='dyn'&&op!='facing'&&op!='helix')T.push(`Ramp in at ${ramp}° or helix at 1.3–1.8×D bore; straight plunge only with a center-cutting tool at about ${fmtFeed(feed*.3)}.`);
   } else if(kind=='tap'){
     const th=THR[+$('thr').value],Dm=th[1],P=th[2],form=$('tapk').value=='form',tdep=len('tdep')||Dm*1.5,k=form?.68:1.299;
     o.D=Dm;De=Dm;
@@ -612,13 +654,13 @@ function draw(){
   const br=cs.getPropertyValue('--br'),st=cs.getPropertyValue('--stock'),mu=cs.getPropertyValue('--mut'),pan=cs.getPropertyValue('--pan');
   const narrow=W<520;let s='';
   const lbl=(x,y,t,a='middle',c=mu)=>`<text x="${x}" y="${y}" text-anchor="${a}" font-size="13" fill="${c}">${esc(t)}</text>`;
-  if(L.kind=='tmill'){
+  if(L.o.tm){
     const T2=L.o.tm,cx=W/2,cy=H/2+8,Rh=Math.min(W,H)*.3/(T2.ext?1.6:1),rt=T2.D/T2.Dm*Rh,rp=T2.pathD/T2.Dm*Rh;
     s+=T2.ext?`<rect x="0" y="0" width="${W}" height="${H}" fill="${pan}"/><circle cx="${cx}" cy="${cy}" r="${Rh}" fill="${st}"/>`:`<rect x="0" y="0" width="${W}" height="${H}" fill="${st}"/><circle cx="${cx}" cy="${cy}" r="${Rh}" fill="${pan}"/>`;
     s+=`<circle cx="${cx}" cy="${cy}" r="${Rh}" fill="none" stroke="${br}" stroke-width="3" stroke-dasharray="7 5"/>`;
     s+=`<circle cx="${cx}" cy="${cy}" r="${rp}" fill="none" stroke="${ink}" stroke-dasharray="3 4"/>`;
     s+=`<circle cx="${cx+rp}" cy="${cy}" r="${rt}" fill="${ink}" opacity=".85"/>`;
-    s+=lbl(cx,22,(T2.ext?'External':'Internal')+' thread Ø '+fmtLen(T2.Dm),'middle',ink)+lbl(cx,Math.min(H-8,cy+Math.max(Rh,rp+rt)+22),'tool path Ø '+fmtLen(T2.pathD),'middle',ink);
+    s+=lbl(cx,22,(T2.lbl||(T2.ext?'External':'Internal')+' thread Ø')+' '+fmtLen(T2.Dm),'middle',ink)+lbl(cx,Math.min(H-8,cy+Math.max(Rh,rp+rt)+22),'tool path Ø '+fmtLen(T2.pathD),'middle',ink);
   } else if(L.t=='spot'||L.o.cone){
     const cx=W/2,top=Math.max(90,H*.45),Rpx=Math.min(W*.14,70),th=Math.tan(L.o.ang/2*Math.PI/180);
     const sr=L.o.sd/L.D*Rpx,dp=sr/th,tipY=top+dp,shY=tipY-Rpx/th;
@@ -699,7 +741,7 @@ function table(){
 }
 
 // --- state & tool library ---
-const FIELDS=['type','dia','z','tm','coat','loc','so','cr','mat','op','ae','ap','hd','cool','rig','mrpm','mhp','mfeed','fpt','sang','ndd','sdia','thr','tapk','tie','tdep','cang','chm','cw','csd','lead','fae','fap'];
+const FIELDS=['type','dia','z','tm','coat','loc','so','cr','mat','op','ae','ap','hd','cool','rig','mrpm','mhp','mfeed','fpt','sang','ndd','sdia','thr','tapk','tie','tdep','cang','chm','cw','csd','lead','fae','fap','hbd','hdep','hpd'];
 function saveState(){store.set('fs-state',{mm,auto,v:Object.fromEntries(FIELDS.map(k=>[k,$(k).value]))})}
 function tools(){return store.get('fs-tools',[])}
 function listTools(){$('saved').innerHTML='<option value="">Choose a saved tool</option>'+tools().map((t,i)=>`<option value="${i}">${esc(t.name)}</option>`).join('')}
